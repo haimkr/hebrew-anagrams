@@ -144,7 +144,8 @@ footer { max-width: 672px; margin: 14px auto 0; text-align: center; font-size: .
 <footer>
   <p>הכול רץ בדפדפן שלך. מה שכותבים לא נשלח ולא נשמר.</p>
   <p>רשימת המילים: <a href="http://hspell.ivrix.org.il/">Hspell</a> © 2000–2017 Nadav Har'El ו-Dan Kenigsberg, ברישיון <a href="LICENSE">AGPL-3.0</a>, דרך <a href="https://github.com/Dvd848/Crossword-Solver">Crossword Solver</a>.
-  סימון מילים נפוצות: <a href="tools/LICENSE-hebrew-wordnet.txt">Hebrew WordNet</a> © 2007 Noam Ordan ו-Shuly Wintner.</p>
+  סימון מילים נפוצות: <a href="tools/LICENSE-hebrew-wordnet.txt">Hebrew WordNet</a> © 2007 Noam Ordan ו-Shuly Wintner,
+  ו-<a href="http://storage.googleapis.com/books/ngrams/books/datasetsv3.html">Google Books Ngrams</a> ברישיון <a href="https://creativecommons.org/licenses/by/3.0/">CC BY 3.0</a>, בעיבוד שלנו.</p>
   <p><a href="https://github.com/haimkr/hebrew-anagrams">קוד המקור</a>, ברישיון AGPL-3.0.</p>
 </footer>
 
@@ -277,7 +278,7 @@ function suggest() {
   $("status").textContent = worker ? "מחפש…" : "טוען את רשימת המילים…";
   waiting = setTimeout(() => {
     if (!worker) {
-      try { worker = new Worker("worker.js?v=3"); } catch { return failed(); }
+      try { worker = new Worker("worker.js?v=4"); } catch { return failed(); }
       worker.onerror = failed;
       worker.onmessage = ({ data }) => {
         busy = false;

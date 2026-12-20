@@ -1,28 +1,58 @@
 // Builds words.txt from the word lists of https://github.com/Dvd848/Crossword-Solver
-// and from the hebrew.wgz and hebrew.wgz.prefixes files of Hspell 1.4 (Debian package hspell, /usr/share/hspell).
-//   node tools/build-words.mjs <wordlists folder of Crossword Solver> <Hspell data folder>
-// Every word comes from Hspell. Hebrew WordNet and the short list below only mark common words, so they show first.
-// Each line of words.txt is: how many letters it shares with the line before (one base-36 digit),
-// the rest of the word, Hspell's prefix rule for it (the character 63 + rule, left out for the usual rule, 8),
-// and * when the word is common. worker.js explains the rules.
+// and from Hspell 1.4 (Debian package hspell): its data files and its program file, which holds the table of grammar codes.
+// The program file is only read, never run.
+// How common a word is comes from the file that tools/fetch-pairs.mjs makes from Google Books Ngrams (heb, 20200217, 2-grams, part 8 of 0-9):
+// lines of "word word<tab>times printed since 1950", for pairs of Hebrew words printed at least 40 times. It says how often a word is the second of a pair.
+//   node tools/build-words.mjs <wordlists folder of Crossword Solver> <the package's usr folder> <pairs file>
+// Every word comes from Hspell. The pairs, Hebrew WordNet and the short list below only say which words are common.
+// The first line of words.txt lists the kinds of words, most common first: Hspell's prefix rule, then what the word can be.
+// Every other line is a word: how many letters it shares with the line before (one base-36 digit), the rest of the word,
+// its kind as a number in letters (a = 0, z = 25, Ba = 26), and how common it is, from 1 to 9 (left out when it is rare). worker.js explains the kinds.
 import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { gunzipSync } from "node:zlib";
 
-const [folder, hspell] = process.argv.slice(2);
-if (!folder || !hspell) throw new Error("Give the wordlists folder and the Hspell data folder.");
+const [folder, hspell, pairs] = process.argv.slice(2);
+if (!folder || !hspell || !pairs) throw new Error("Give the wordlists folder, the Hspell usr folder and the pairs file.");
+
+const open = file => { const data = readFileSync(join(hspell, file)); return data[0] === 0x1f ? gunzipSync(data) : data; };
+
+// Hspell's table of grammar codes is compiled into its program: a run of different numbers, each under 2^19.
+function grammarCodes(size) {
+  const program = open("bin/hspell");
+  for (let at = 0; at + size * 4 <= program.length; at += 4) {
+    const codes = new Set();
+    for (let i = 0; i < size; i++) {
+      const code = program.readUInt32LE(at + i * 4);
+      if (code >= 1 << 19 || codes.has(code)) break;
+      codes.add(code);
+    }
+    if (codes.size === size) return [...codes];
+  }
+  throw new Error("The table of grammar codes was not found.");
+}
+
+// Keeps what the ranking needs: past and future become one tense, and "my", "your" and so on become one mark.
+const simple = code => {
+  const tense = code >> 8 & 7;
+  return (code & 0xff) | (tense === 4 ? 2 : tense === 6 ? 1 : tense) << 8
+    | (code >> 11 & 63 ? 1 << 11 : 0) | (code >> 17 & 1) << 12 | (code >> 18 & 1) << 13;
+};
 
 // hebrew.wgz is ISO-8859-8. A number between words says how many letters to drop from the end of the last one.
-function prefixRules() {
-  const open = file => { const data = readFileSync(join(hspell, file)); return data[0] === 0x1f ? gunzipSync(data) : data; };
-  const text = open("hebrew.wgz").toString("latin1").replace(/[\xe0-\xfa]/g, ch => String.fromCharCode(ch.charCodeAt(0) - 0xe0 + 0x5d0));
-  const rules = open("hebrew.wgz.prefixes"), found = new Map();
+function wordKinds() {
+  const text = open("share/hspell/hebrew.wgz").toString("latin1").replace(/[\xe0-\xfa]/g, ch => String.fromCharCode(ch.charCodeAt(0) - 0xe0 + 0x5d0));
+  const rules = open("share/hspell/hebrew.wgz.prefixes"), found = new Map();
+  const grammar = open("share/hspell/hebrew.wgz.desc").toString("latin1").trimEnd().split("\n")
+    .map(line => (line.match(/../g) || []).map(([a, b]) => a.charCodeAt(0) - 65 + (b.charCodeAt(0) - 65) * 26));
+  const codes = grammarCodes(grammar.flat().reduce((a, b) => Math.max(a, b), 0) + 1);
   let word = "", at = 0;
   for (const [, drop, rest] of text.matchAll(/(\d*)(\D+)/g)) {
     word = word.slice(0, word.length - Number(drop)) + rest;
-    found.set(word.trim(), rules[at++]);
+    const uses = [...new Set(grammar[at].map(i => simple(codes[i])))].sort((a, b) => a - b);
+    found.set(word.trim(), [rules[at++], ...uses].map(n => n.toString(36)).join("."));
   }
-  if (at !== rules.length) throw new Error(`${at} words but ${rules.length} prefix rules`);
+  if (at !== rules.length || at !== grammar.length) throw new Error(`${at} words, ${rules.length} prefix rules, ${grammar.length} grammar lines`);
   return found;
 }
 
@@ -38,11 +68,25 @@ const read = name => readdirSync(join(folder, name))
 const common = new Set([...read("wordnet"), ...FUNCTION_WORDS]);
 const words = [...new Set(read("hspell"))].filter(w => (w.match(/[א-ת]/g) || []).length >= 2).sort();
 
-const rules = prefixRules(), USUAL = 8;
-const ruleMark = word => {
-  const rule = rules.get(word);
-  if (rule === undefined) throw new Error("No prefix rule for " + word);
-  return rule === USUAL ? "" : String.fromCharCode(63 + rule);
+const kindOf = wordKinds(), uses = new Map();
+for (const word of words) {
+  const kind = kindOf.get(word);
+  if (kind === undefined) throw new Error("No grammar for " + word);
+  uses.set(kind, (uses.get(kind) || 0) + 1);
+}
+const kinds = [...uses.keys()].sort((a, b) => uses.get(b) - uses.get(a)), place = new Map(kinds.map((kind, i) => [kind, i]));
+const inLetters = n => (n >= 26 ? inLetters(Math.floor(n / 26)).toUpperCase() : "") + String.fromCharCode(97 + n % 26);
+
+// How often each word is the second of a pair.
+const printed = new Map();
+for (const line of readFileSync(pairs, "utf8").split("\n")) {
+  const [, word, times] = /^\S+ (\S+)\t(\d+)/.exec(line) || [];
+  if (word) printed.set(word, (printed.get(word) || 0) + Number(times));
+}
+// Every step is about three times as common as the one before. Words on the common lists go up one step.
+const level = word => {
+  const times = printed.get(word), step = times ? Math.round((Math.log10(times) - 1.6) * 2) + 1 : 0;
+  return Math.min(9, common.has(word) ? Math.max(2, step + 1) : step) || "";
 };
 
 let before = "";
@@ -50,7 +94,7 @@ const lines = words.map(word => {
   let shared = 0;
   while (shared < 35 && shared < before.length && before[shared] === word[shared]) shared++;
   before = word;
-  return shared.toString(36) + word.slice(shared) + ruleMark(word) + (common.has(word) ? "*" : "");
+  return shared.toString(36) + word.slice(shared) + inLetters(place.get(kindOf.get(word))) + level(word);
 });
-writeFileSync(new URL("../words.txt", import.meta.url), lines.join("\n") + "\n");
-console.log(`${words.length} words, ${words.filter(w => common.has(w)).length} common`);
+writeFileSync(new URL("../words.txt", import.meta.url), [kinds.join(" "), ...lines].join("\n") + "\n");
+console.log(`${words.length} words, ${words.filter(level).length} common, ${kinds.length} kinds`);

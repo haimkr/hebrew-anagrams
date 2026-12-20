@@ -38,19 +38,37 @@ const PREFIXES = [
   ...["כ", "ל", "מ", "וכ", "ול", "ומ", "שכ", "של", "שמ"].map(p => [p, ANY | NO_HE | BKLM]),
 ].map(([prefix, rule]) => ({ prefix, rule, have: tally(prefix) }));
 
+// What a word can be, from Hspell's grammar data, unpacked from one number.
+const OTHER = 0, NOUN = 1, VERB_FORM = 2, ADJECTIVE = 3;
+const INFINITIVE = 1, PAST_OR_FUTURE = 2, PRESENT = 3, IMPERATIVE = 5;
+const readUse = n => ({
+  type: n & 3, gender: n >> 2 & 3, person: n >> 4 & 3, number: n >> 6 & 3, tense: n >> 8 & 7,
+  owned: !!(n >> 11 & 1), construct: !!(n >> 12 & 1), name: !!(n >> 13 & 1),
+});
+// The prefix rule of one use of a word. Hspell keeps only the rules of all its uses together.
+const ruleOf = ({ type, tense, owned, construct, name }) =>
+  type === VERB_FORM && tense === IMPERATIVE ? ONLY_VAV
+  : type === VERB_FORM && tense === INFINITIVE ? BKLM | BET
+  : type === VERB_FORM && tense !== PRESENT ? VERB
+  : type !== OTHER && (owned || construct || name) ? NO_HE : 63;
+
 function load(text) {
+  const lines = text.split("\n");
+  const kinds = lines.shift().split(" ").map(kind => {
+    const [rule, ...uses] = kind.split(".").map(n => parseInt(n, 36));
+    return { rule, uses: uses.map(readUse), roles: new Map() };
+  });
   let before = "";
-  for (const line of text.split("\n")) {
+  for (const line of lines) {
     if (!line) continue;
-    const common = line.endsWith("*");
-    let rest = line.slice(1, common ? -1 : undefined), rule = 8;
-    if (/[?-~]$/.test(rest)) { rule = rest.charCodeAt(rest.length - 1) - 63; rest = rest.slice(0, -1); }
+    const [, rest, letters, level] = /^.(.*?)([A-Z]*[a-z])(\d?)$/.exec(line);
+    const kind = kinds[[...letters.toLowerCase()].reduce((n, ch) => n * 26 + ch.charCodeAt(0) - 97, 0)];
     const word = before.slice(0, parseInt(line[0], 36)) + rest;
     before = word;
     const key = letterIndexes(word).sort((a, b) => a - b).map(i => ALPHABET[i]).join("");
     let id = ids.get(key);
     if (id === undefined) { id = groups.length; ids.set(key, id); groups.push([]); }
-    groups[id].push({ word, rule, rank: common ? 3 : word.length >= 5 && RARE.test(word) ? 0 : 1 });
+    groups[id].push({ word, kind, prefix: "", rank: level ? 0.7 + level * 0.3 : word.length >= 5 && RARE.test(word) ? 0 : 0.3 });
   }
   counts = new Uint8Array(groups.length * SIZE);
   masks = new Int32Array(groups.length);
@@ -93,14 +111,14 @@ function candidates(letters, shortest, avoid, prefixes) {
     if (extra.some((n, i) => n > start[i])) continue;
     const left = start.map((n, i) => n - extra[i]);
     for (const id of fitting(left, 2)) {
-      for (const { word, rule: allowed, rank } of groups[id]) {
-        if (!rank || !(allowed & rule)) continue;
+      for (const { word, kind, rank } of groups[id]) {
+        if (!rank || !(kind.rule & rule)) continue;
         // A single vav at the start of a word is doubled after a prefix: ורד, הוורד.
         const doubled = word[0] === "ו" && word[1] !== "ו" && !prefix.endsWith("ו");
         const full = prefix + (doubled ? "ו" : "") + word;
         const have = tally(full);
         if (full.length < shortest || skip.has(plain(full)) || (doubled && have.some((n, i) => n > start[i]))) continue;
-        put(keyOf(have), have, [{ word: full, rank: rank === 3 ? 2 : 0.5 }]);
+        put(keyOf(have), have, [{ word: full, kind, prefix, rank: rank * 0.7 }]);
       }
     }
   }
@@ -128,6 +146,106 @@ function search({ letters, avoid, contains, limit, prefixes }) {
     words: entries.sort((a, b) => b.rank - a.rank).slice(0, limit).map(e => e.word),
   }));
   return { total, lists };
+}
+
+// The ways a word can act in a sentence: each use of the word that its prefix allows.
+const roles = [], roleIds = new Map();
+function rolesOf({ kind, prefix }) {
+  let found = kind.roles.get(prefix);
+  if (found) return found;
+  const last = prefix.at(-1), rule = PREFIXES.find(p => p.prefix === prefix)?.rule ?? 63;
+  const allowed = kind.uses.filter(use => ruleOf(use) & rule);
+  found = (allowed.length ? allowed : kind.uses).map(use => {
+    const role = {
+      ...use, and: prefix[0] === "ו", that: prefix.includes("ש"), to: last === "ל",
+      led: "בכלמ".includes(last || "-"), the: last === "ה", definite: last === "ה" || use.owned || use.name,
+    };
+    const key = JSON.stringify(role);
+    if (!roleIds.has(key)) { role.id = roles.length; role.alone = alone(role); role.links = []; roleIds.set(key, role.id); roles.push(role); }
+    return roles[roleIds.get(key)];
+  });
+  kind.roles.set(prefix, found);
+  return found;
+}
+
+// How natural a role is by itself, before looking at its neighbours.
+function alone({ type, tense, owned, led, the }) {
+  if (type === OTHER) return led || the ? -3 : 0;
+  if (type === VERB_FORM) return (owned ? -2 : 0) - (tense === IMPERATIVE ? 1 : 0) - (tense === INFINITIVE && !led ? 4 : 0);
+  return type === ADJECTIVE && led ? -1 : 0;
+}
+
+const agree = (a, b) => (!a.gender || !b.gender || (a.gender & b.gender) > 0)
+  && (!a.number || !b.number || (a.number > 1) === (b.number > 1));
+
+// How well the second role follows the first, from -4 (wrong) to 4 (a phrase).
+function follows(a, b) {
+  if (a.construct) return b.type === NOUN && !b.led && !b.and && !b.that ? (a.type === NOUN ? 4 : 3) : -4;
+  if (b.and) return a.type === b.type ? 2 : 0;
+  if (b.that) return b.type === VERB_FORM ? 2 : 0;
+  if (b.led) {
+    if (b.type === VERB_FORM && b.tense === INFINITIVE) return b.to ? (a.type === VERB_FORM ? 3 : 2) : 0;
+    return b.type === NOUN ? (a.type === VERB_FORM ? 3 : 2) : 0;
+  }
+  if (a.type === OTHER) return 2;
+  if (b.type === OTHER) return 1;
+  if (a.type === NOUN) {
+    if (b.type === NOUN) return 0;
+    if (!agree(a, b)) return -2;
+    if (b.type === ADJECTIVE) return a.led || a.definite === b.definite ? 4 : a.definite ? 2 : -1;
+    if (b.tense === PRESENT) return 3;
+    return b.tense === PAST_OR_FUTURE && b.person === 3 ? 4 : -2;
+  }
+  if (a.type === VERB_FORM) {
+    if (b.type === VERB_FORM) return -1;
+    if (b.type === ADJECTIVE) return agree(a, b) ? 1 : -1;
+    if ((a.person === 3 || a.tense === PRESENT) && agree(a, b)) return 3;
+    return a.owned ? 0 : b.definite ? 1 : 2;
+  }
+  return b.type === ADJECTIVE && agree(a, b) ? 1 : b.type === NOUN ? 0 : -1;
+}
+const link = (a, b) => a.links[b.id] ??= follows(a, b);
+
+const GRAMMAR = 1;  // The weight of grammar next to how common the words are.
+const wordScore = (rank, size) => rank * 4 - (size === 2 ? 3 : 0);
+
+// The most natural order for a set, with the best word of each group. Goes over every order, one word at a time.
+function arrange(set) {
+  const count = set.length, between = count > 1 ? GRAMMAR / (count - 1) : 0;
+  const options = set.map(item => item.options ??= item.entries.slice(0, 6).flatMap(entry => rolesOf(entry).map(role => ({
+    entry, role, value: wordScore(entry.rank, item.size) + role.alone * GRAMMAR,
+  }))));
+  let paths = new Map();  // Words used so far and the last one -> the best path to each of its options.
+  options.forEach((list, i) => paths.set((1 << i) * 8 + i, list.map(o => ({ value: o.value / count - (o.role.and || o.role.that ? 1 : 0), option: o, slot: i }))));
+  for (let length = 1; length < count; length++) {
+    const next = new Map();
+    for (const [state, ends] of paths) {
+      const used = state >> 3;
+      for (let i = 0; i < count; i++) {
+        if (used >> i & 1) continue;
+        const key = (used | 1 << i) * 8 + i;
+        let best = next.get(key);
+        if (!best) next.set(key, best = options[i].map(() => null));
+        options[i].forEach((option, at) => {
+          let back, most = best[at] ? best[at].value : -Infinity;
+          for (const end of ends) {
+            const value = end.value + option.value / count + link(end.option.role, option.role) * between;
+            if (value > most) { most = value; back = end; }
+          }
+          if (back) best[at] = { value: most, option, slot: i, back };
+        });
+      }
+    }
+    paths = next;
+  }
+  let top = null;
+  for (const ends of paths.values()) for (const end of ends) {
+    const value = end.value - (end.option.role.construct ? 4 * GRAMMAR / count : 0);
+    if (!top || value > top.value) top = { value, end };
+  }
+  const order = [];
+  for (let at = top.end; at; at = at.back) order.unshift({ item: set[at.slot], first: at.option.entry });
+  return { score: top.value - count + (count === 1 ? 9 : 0), order };
 }
 
 // Sets of up to `most` words that use every letter exactly once.
@@ -164,24 +282,31 @@ function build({ letters, avoid, most, shortest, limit, prefixes, budget = 1500 
   const total = start.reduce((a, b) => a + b, 0);
   if (total) step(start, total, []);
 
-  const score = set => set.reduce((sum, item) => sum + item.rank * 4 - (item.size === 2 ? 3 : 0), 0) / set.length
-    - set.length + (set.length === 1 ? 9 : 0);
+  // Grammar takes longer, so it is checked from the most common words down, for as long as there is time.
+  const enough = Date.now() + 700;
+  const score = set => set.reduce((sum, item) => sum + wordScore(item.rank, item.size), 0) / set.length - set.length;
   const sorted = [...results.values()].map(set => ({ set, score: score(set) })).sort((a, b) => b.score - a.score);
+  const arranged = [];
+  for (const { set } of sorted) {
+    if (arranged.length >= 6000 || (arranged.length >= 300 && Date.now() > enough)) break;
+    arranged.push({ set, ...arrange(set) });
+  }
+  arranged.sort((a, b) => b.score - a.score);
   // Words that keep coming back go further down.
   const seen = new Map(), first = [], later = [];
-  for (const { set } of sorted) {
+  for (const { set, order } of arranged) {
     const often = Math.max(...set.map(item => seen.get(item) || 0));
     for (const item of set) seen.set(item, (seen.get(item) || 0) + 1);
-    (often < 3 ? first : later).push(set);
+    (often < 3 ? first : later).push(order);
   }
   const sets = [...first, ...later].slice(0, limit)
-    .map(set => [...set].sort((a, b) => b.size - a.size).map(item => item.entries.slice(0, 8).map(e => e.word)));
+    .map(order => order.map(({ item, first }) => [first, ...item.entries.slice(0, 8).filter(e => e !== first)].map(e => e.word)));
   return { total: results.size, complete, sets };
 }
 
 // Raise the v= number here and in index.html when words.txt or worker.js changes, so browsers do not mix versions.
 const ready = typeof fetch === "function" && typeof importScripts === "function"
-  ? fetch("words.txt?v=3").then(r => { if (!r.ok) throw new Error(r.status); return r.text(); }).then(load)
+  ? fetch("words.txt?v=4").then(r => { if (!r.ok) throw new Error(r.status); return r.text(); }).then(load)
   : null;
 
 if (ready) onmessage = async ({ data }) => {
