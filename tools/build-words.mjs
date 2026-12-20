@@ -7,7 +7,10 @@
 // Every word comes from Hspell. The pairs, Hebrew WordNet and the short list below only say which words are common.
 // The first line of words.txt lists the kinds of words, most common first: Hspell's prefix rule, then what the word can be.
 // Every other line is a word: how many letters it shares with the line before (one base-36 digit), the rest of the word,
-// its kind as a number in letters (a = 0, z = 25, Ba = 26), and how common it is, from 1 to 9 (left out when it is rare). worker.js explains the kinds.
+// its kind as a number in letters (a = 0, z = 25, Ba = 26), how common it is, from 1 to 9 (left out when it is rare),
+// and its base forms (ראשי -> ראש, ראשי), from Hspell's .stems file. They are written after a |, left out when they are
+// the same as the line before, and given as = for the word itself, or else as steps in the list (+ forward, - back, base 36)
+// from the last base form written. worker.js explains the kinds.
 import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { gunzipSync } from "node:zlib";
@@ -40,19 +43,30 @@ const simple = code => {
 };
 
 // hebrew.wgz is ISO-8859-8. A number between words says how many letters to drop from the end of the last one.
+const baseForms = new Map();
 function wordKinds() {
   const text = open("share/hspell/hebrew.wgz").toString("latin1").replace(/[\xe0-\xfa]/g, ch => String.fromCharCode(ch.charCodeAt(0) - 0xe0 + 0x5d0));
   const rules = open("share/hspell/hebrew.wgz.prefixes"), found = new Map();
   const grammar = open("share/hspell/hebrew.wgz.desc").toString("latin1").trimEnd().split("\n")
     .map(line => (line.match(/../g) || []).map(([a, b]) => a.charCodeAt(0) - 65 + (b.charCodeAt(0) - 65) * 26));
   const codes = grammarCodes(grammar.flat().reduce((a, b) => Math.max(a, b), 0) + 1);
+  const stems = open("share/hspell/hebrew.wgz.stems").toString("latin1").split("\n"), list = [];
   let word = "", at = 0;
   for (const [, drop, rest] of text.matchAll(/(\d*)(\D+)/g)) {
     word = word.slice(0, word.length - Number(drop)) + rest;
+    list.push(word.trim());
     const uses = [...new Set(grammar[at].map(i => simple(codes[i])))].sort((a, b) => a - b);
     found.set(word.trim(), [rules[at++], ...uses].map(n => n.toString(36)).join("."));
   }
   if (at !== rules.length || at !== grammar.length) throw new Error(`${at} words, ${rules.length} prefix rules, ${grammar.length} grammar lines`);
+  // Each base form is a place in Hspell's list, in three characters.
+  list.forEach((word, i) => {
+    const line = stems[i], forms = new Set();
+    for (let k = 0; k + 2 < line.length; k += 3) {
+      forms.add(list[line.charCodeAt(k) - 33 + (line.charCodeAt(k + 1) - 33) * 94 + (line.charCodeAt(k + 2) - 33) * 94 * 94]);
+    }
+    baseForms.set(word, [...forms].sort());
+  });
   return found;
 }
 
@@ -74,7 +88,7 @@ for (const word of words) {
   if (kind === undefined) throw new Error("No grammar for " + word);
   uses.set(kind, (uses.get(kind) || 0) + 1);
 }
-const kinds = [...uses.keys()].sort((a, b) => uses.get(b) - uses.get(a)), place = new Map(kinds.map((kind, i) => [kind, i]));
+const kinds = [...uses.keys()].sort((a, b) => uses.get(b) - uses.get(a)), kindPlace = new Map(kinds.map((kind, i) => [kind, i]));
 const inLetters = n => (n >= 26 ? inLetters(Math.floor(n / 26)).toUpperCase() : "") + String.fromCharCode(97 + n % 26);
 
 // How often each word is the second of a pair.
@@ -89,12 +103,27 @@ const level = word => {
   return Math.min(9, common.has(word) ? Math.max(2, step + 1) : step) || "";
 };
 
+const place = new Map(words.map((word, i) => [word, i]));
+let lastForms = "", lastPlace = 0;
+const forms = word => {
+  // Hspell gives "שונות" (other) as the base form of words it does not group, such as names.
+  const list = baseForms.get(word).filter(form => place.has(form) && (form !== "שונות" || word === form)), key = list.join();
+  if (key === lastForms) return "";
+  lastForms = key;
+  if (!list.length || (list.length === 1 && list[0] === word)) return "|=";
+  return "|" + list.map(form => {
+    const step = place.get(form) - lastPlace;
+    lastPlace = place.get(form);
+    return (step < 0 ? "-" : "+") + Math.abs(step).toString(36);
+  }).join("");
+};
+
 let before = "";
 const lines = words.map(word => {
   let shared = 0;
   while (shared < 35 && shared < before.length && before[shared] === word[shared]) shared++;
   before = word;
-  return shared.toString(36) + word.slice(shared) + inLetters(place.get(kindOf.get(word))) + level(word);
+  return shared.toString(36) + word.slice(shared) + inLetters(kindPlace.get(kindOf.get(word))) + level(word) + forms(word);
 });
 writeFileSync(new URL("../words.txt", import.meta.url), [kinds.join(" "), ...lines].join("\n") + "\n");
 console.log(`${words.length} words, ${words.filter(level).length} common, ${kinds.length} kinds`);

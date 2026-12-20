@@ -37,6 +37,7 @@ textarea::placeholder { color: #6b7280; opacity: 1; }
 .marks mark { background: #fde047; color: transparent; border-radius: 2px; }
 .row { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; justify-content: space-between; margin-top: 6px; }
 .check { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; cursor: pointer; }
+.choices { display: flex; flex-wrap: wrap; column-gap: 20px; }
 .check input { width: 20px; height: 20px; margin: 0; accent-color: #6b21a8; }
 .hint { font-size: .9rem; color: #4b5563; }
 .hint span { background: #fde047; padding: 0 4px; border-radius: 2px; color: #1f2937; }
@@ -135,7 +136,10 @@ footer { max-width: 672px; margin: 14px auto 0; text-align: center; font-size: .
       <label>עד <select id="most"><option>2</option><option selected>3</option><option>4</option></select> מילים</label>
       <label>לפחות <select id="shortest"><option selected>2</option><option>3</option><option>4</option></select> אותיות במילה</label>
     </div>
-    <label class="check" id="prefixOption" hidden><input type="checkbox" id="prefixes"> כולל אותיות שימוש (ה, ו, ב, כ, ל, מ, ש)</label>
+    <div class="choices" id="prefixOption" hidden>
+      <label class="check"><input type="checkbox" id="prefixes"> כולל אותיות שימוש (ה, ו, ב, כ, ל, מ, ש)</label>
+      <label class="check"><input type="checkbox" id="family" checked> בלי מילים ממשפחת המילים של המשפט</label>
+    </div>
     <p id="status" role="status"></p>
     <div id="results"></div>
     <button type="button" class="quiet" id="more" hidden>הצג עוד</button>
@@ -264,6 +268,7 @@ function suggest() {
   const letters = remaining(original.value, current).join("");
   const options = mode === "search" ? { contains: $("contains").value } : { most: +$("most").value, shortest: +$("shortest").value };
   options.prefixes = $("prefixes").checked;
+  options.family = $("family").checked;
   const asked = JSON.stringify([mode, letters, original.value, options]);
   if (asked !== shownFor) limit = PAGE;
   else if (limit === suggest.limit) return;
@@ -278,7 +283,7 @@ function suggest() {
   $("status").textContent = worker ? "מחפש…" : "טוען את רשימת המילים…";
   waiting = setTimeout(() => {
     if (!worker) {
-      try { worker = new Worker("worker.js?v=4"); } catch { return failed(); }
+      try { worker = new Worker("worker.js?v=5"); } catch { return failed(); }
       worker.onerror = failed;
       worker.onmessage = ({ data }) => {
         busy = false;
@@ -364,7 +369,7 @@ for (const button of document.querySelectorAll("[data-mode]")) button.addEventLi
   shownFor = "";  // Choosing the same mode again must search again.
   suggest();
 });
-for (const id of ["contains", "most", "shortest", "prefixes"]) $(id).addEventListener("input", suggest);
+for (const id of ["contains", "most", "shortest", "prefixes", "family"]) $(id).addEventListener("input", suggest);
 $("more").addEventListener("click", () => { limit += PAGE * 3; suggest(); });
 $("undo").addEventListener("click", () => setAnagram(current.trimEnd().replace(/\S+$/, "").trimEnd()));
 

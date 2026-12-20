@@ -8,6 +8,7 @@ for (const [final, regular] of ["ךכ", "םמ", "ןנ", "ףפ", "ץצ"]) INDEX.s
 // Endings such as "your" and "their" make correct but rare words, so those show last.
 const RARE = /(כם|כן|הם|הן|יך|ינו|הו|ני|תיה|תיו|ותי|ותיי)$/;
 
+const all = [];  // Every word, in the order of words.txt.
 const ids = new Map();   // Sorted letters -> group number. A group is all the words made of the same letters.
 let groups = [], counts, masks, sizes;
 
@@ -58,18 +59,25 @@ function load(text) {
     const [rule, ...uses] = kind.split(".").map(n => parseInt(n, 36));
     return { rule, uses: uses.map(readUse), roles: new Map() };
   });
-  let before = "";
+  let before = "", forms = [], formsAt = 0;
+  const steps = [];  // For each word, its base forms as places in the list, while the list is read.
   for (const line of lines) {
     if (!line) continue;
-    const [, rest, letters, level] = /^.(.*?)([A-Z]*[a-z])(\d?)$/.exec(line);
+    const [, rest, letters, level, written] = /^.(.*?)([A-Z]*[a-z])(\d?)(?:\|(.*))?$/.exec(line);
+    if (written === "=") forms = [all.length];
+    else if (written) forms = written.match(/[+-][0-9a-z]+/g).map(step => formsAt += parseInt(step, 36));
+    steps.push(forms);
     const kind = kinds[[...letters.toLowerCase()].reduce((n, ch) => n * 26 + ch.charCodeAt(0) - 97, 0)];
     const word = before.slice(0, parseInt(line[0], 36)) + rest;
     before = word;
     const key = letterIndexes(word).sort((a, b) => a - b).map(i => ALPHABET[i]).join("");
     let id = ids.get(key);
     if (id === undefined) { id = groups.length; ids.set(key, id); groups.push([]); }
-    groups[id].push({ word, kind, prefix: "", rank: level ? 0.7 + level * 0.3 : word.length >= 5 && RARE.test(word) ? 0 : 0.3 });
+    const entry = { word, kind, prefix: "", rank: level ? 0.7 + level * 0.3 : word.length >= 5 && RARE.test(word) ? 0 : 0.3 };
+    groups[id].push(entry);
+    all.push(entry);
   }
+  all.forEach((entry, i) => { entry.forms = steps[i].map(at => plain(all[at].word)); });
   counts = new Uint8Array(groups.length * SIZE);
   masks = new Int32Array(groups.length);
   sizes = new Uint8Array(groups.length);
@@ -95,15 +103,17 @@ function fitting(have, shortest) {
 
 // Everything the letters can make, as sorted letters -> { have, mask, size, rank, entries }.
 // With `prefixes`, also words with everyday prefixes, ranked below the same word without one.
-function candidates(letters, shortest, avoid, prefixes) {
+function candidates(letters, shortest, avoid, prefixes, family) {
   const start = tally(letters), skip = new Set(avoid), found = new Map();
+  const near = family ? familyOf(avoid) : () => false;
+  const hidden = (word, entry) => skip.has(word) || near(word, entry);
   const put = (key, have, entries) => {
     let item = found.get(key);
     if (!item) found.set(key, item = { key, have, mask: maskOf(have), size: key.length, rank: 0, entries: [] });
     for (const entry of entries) if (!item.entries.some(e => e.word === entry.word)) item.entries.push(entry);
   };
   for (const id of fitting(start, shortest)) {
-    const entries = groups[id].filter(e => !skip.has(plain(e.word)));
+    const entries = groups[id].filter(e => !hidden(plain(e.word), e));
     const have = counts.subarray(id * SIZE, (id + 1) * SIZE);
     if (entries.length) put(keyOf(have), have, entries);
   }
@@ -111,14 +121,15 @@ function candidates(letters, shortest, avoid, prefixes) {
     if (extra.some((n, i) => n > start[i])) continue;
     const left = start.map((n, i) => n - extra[i]);
     for (const id of fitting(left, 2)) {
-      for (const { word, kind, rank } of groups[id]) {
+      for (const entry of groups[id]) {
+        const { word, kind, rank } = entry;
         if (!rank || !(kind.rule & rule)) continue;
         // A single vav at the start of a word is doubled after a prefix: ורד, הוורד.
         const doubled = word[0] === "ו" && word[1] !== "ו" && !prefix.endsWith("ו");
         const full = prefix + (doubled ? "ו" : "") + word;
         const have = tally(full);
-        if (full.length < shortest || skip.has(plain(full)) || (doubled && have.some((n, i) => n > start[i]))) continue;
-        put(keyOf(have), have, [{ word: full, kind, prefix, rank: rank * 0.7 }]);
+        if (full.length < shortest || hidden(plain(full), entry) || (doubled && have.some((n, i) => n > start[i]))) continue;
+        put(keyOf(have), have, [{ word: full, kind, prefix, base: entry, rank: rank * 0.7 }]);
       }
     }
   }
@@ -129,11 +140,38 @@ function candidates(letters, shortest, avoid, prefixes) {
   return found;
 }
 
+// The words of the original sentence and their base forms, with everyday prefixes taken off.
+function sourceForms(words) {
+  const found = new Set();
+  for (const word of words) {
+    found.add(word);
+    for (const prefix of ["", ...PREFIXES.map(p => p.prefix)]) {
+      if (!word.startsWith(prefix) || word.length - prefix.length < 2) continue;
+      const base = word.slice(prefix.length), id = ids.get([...base].sort().join(""));
+      if (id === undefined) continue;
+      for (const entry of groups[id]) if (plain(entry.word) === base) entry.forms.forEach(form => found.add(form));
+    }
+  }
+  return [...found].filter(form => form.length >= 2);
+}
+
+// Whether a word comes from a word of the original sentence: it has the same base form, or it starts with one
+// (ראש: ראשון), or a longer word of the sentence starts with it (ממשלה: ממשל, כהנא: כהן).
+function familyOf(words) {
+  const sources = sourceForms(words);
+  const near = form => sources.some(source => form === source
+    || (source.length >= 3 && form.startsWith(source)) || ((form.length >= 4 || source.length === form.length + 1) && source.startsWith(form)));
+  return (word, entry) => {
+    const base = entry?.base ?? entry;
+    return near(word) || (base && (near(plain(base.word)) || base.forms.some(near)));
+  };
+}
+
 // Words that the letters can make, by length, longest first.
-function search({ letters, avoid, contains, limit, prefixes }) {
+function search({ letters, avoid, contains, limit, prefixes, family }) {
   const part = plain(contains), byLength = new Map();
   let total = 0;
-  for (const { size, entries } of candidates(letters, 2, avoid, prefixes).values()) {
+  for (const { size, entries } of candidates(letters, 2, avoid, prefixes, family).values()) {
     for (const entry of entries) {
       if (!plain(entry.word).includes(part)) continue;
       total++;
@@ -249,8 +287,8 @@ function arrange(set) {
 }
 
 // Sets of up to `most` words that use every letter exactly once.
-function build({ letters, avoid, most, shortest, limit, prefixes, budget = 1500 }) {
-  const start = tally(letters), found = candidates(letters, shortest, avoid, prefixes);
+function build({ letters, avoid, most, shortest, limit, prefixes, family, budget = 1500 }) {
+  const start = tally(letters), found = candidates(letters, shortest, avoid, prefixes, family);
   const stop = Date.now() + budget;
   const all = [...found.values()].sort((a, b) => b.rank - a.rank || b.size - a.size);
   all.forEach((item, i) => { item.id = i; });
@@ -306,7 +344,7 @@ function build({ letters, avoid, most, shortest, limit, prefixes, budget = 1500 
 
 // Raise the v= number here and in index.html when words.txt or worker.js changes, so browsers do not mix versions.
 const ready = typeof fetch === "function" && typeof importScripts === "function"
-  ? fetch("words.txt?v=4").then(r => { if (!r.ok) throw new Error(r.status); return r.text(); }).then(load)
+  ? fetch("words.txt?v=5").then(r => { if (!r.ok) throw new Error(r.status); return r.text(); }).then(load)
   : null;
 
 if (ready) onmessage = async ({ data }) => {
