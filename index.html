@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>מחולל אנגרמות בעברית</title>
-<meta name="description" content="כלי לבניית אנגרמות בעברית: כותבים משפט, מסדרים מחדש את האותיות ורואים מה נשאר.">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:">
+<meta name="description" content="כלי לבניית אנגרמות בעברית: כותבים משפט, מסדרים מחדש את האותיות, ומקבלים הצעות למילים ולצירופים שלמים.">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; connect-src 'self'; worker-src 'self'">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%236b21a8'/%3E%3Ctext x='16' y='23' font-size='20' font-family='Arial' font-weight='bold' text-anchor='middle' fill='white'%3Eא%3C/text%3E%3C/svg%3E">
 <style>
 * { box-sizing: border-box; }
@@ -58,6 +58,31 @@ button:disabled { background: #e5e7eb; color: #4b5563; cursor: not-allowed; }
 }
 #letters.none { font-size: 1rem; letter-spacing: normal; color: #4b5563; }
 #done { margin-top: 14px; border-width: 2px; font-weight: 600; text-align: center; }
+.quiet { background: #fff; color: #1d4ed8; border: 1px solid #1d4ed8; }
+.quiet:hover { background: #eff6ff; }
+.help { margin-top: 22px; }
+.modes { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 4px 0 12px; }
+.modes button { background: #f3e8ff; color: #581c87; }
+.modes button:hover { background: #e9d5ff; }
+.modes button[aria-pressed=true] { background: #6b21a8; color: #fff; }
+.options { display: flex; flex-wrap: wrap; gap: 10px 20px; margin-bottom: 10px; }
+.options label { display: inline-flex; align-items: center; gap: 8px; }
+.options input, .options select { min-height: 44px; padding: 4px 10px; border: 1px solid #6b7280; border-radius: 8px; background: #fff; color: inherit; font: inherit; }
+.options input { width: 9em; }
+[hidden] { display: none !important; }
+#status { margin: 0 0 10px; color: #4b5563; }
+#results h3 { margin: 14px 0 6px; font-size: .95rem; color: #4b5563; font-weight: 600; }
+.words { display: flex; flex-wrap: wrap; gap: 8px; }
+.word { padding: 6px 14px; background: #eff6ff; color: #1e3a8a; border: 1px solid #93c5fd; font-weight: 500; }
+.word:hover { background: #dbeafe; }
+.sets { list-style: none; margin: 0; padding: 0; }
+.sets li { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 0; border-top: 1px solid #e5e7eb; }
+.sets .other { background: #fff; color: #374151; border-color: #d1d5db; font-size: .9rem; padding: 6px 10px; }
+.slot { display: inline-flex; flex-wrap: wrap; gap: 4px; }
+.sets .all { margin-inline-start: auto; }
+#more { margin-top: 12px; }
+footer a { color: #1d4ed8; }
+footer p { margin: 4px 0; }
 footer { max-width: 672px; margin: 14px auto 0; text-align: center; font-size: .9rem; color: #4b5563; }
 @media (max-width: 480px) { body { padding: 8px; } main { padding: 16px; } h1 { font-size: 1.5rem; } }
 </style>
@@ -84,6 +109,7 @@ footer { max-width: 672px; margin: 14px auto 0; text-align: center; font-size: .
     <textarea id="anagram" rows="1" lang="he" spellcheck="false" autocomplete="off" placeholder="נסה ליצור אנגרמה כאן" aria-describedby="message" disabled></textarea>
     <div class="row">
       <label class="check" title="אות שכבר נוצלה תעבור למקום שבו הקלדת אותה"><input type="checkbox" id="swap"> מצב החלפת אותיות</label>
+      <button type="button" class="quiet" id="undo" disabled>מחק מילה אחרונה</button>
       <button type="button" id="copy" disabled>העתק כהגדרה</button>
     </div>
     <p class="message" id="message" role="status"></p>
@@ -94,8 +120,31 @@ footer { max-width: 672px; margin: 14px auto 0; text-align: center; font-size: .
     <p id="letters" class="none">אין אותיות נותרות</p>
   </section>
   <p class="message good" id="done" role="status"></p>
+
+  <section class="help" aria-labelledby="helpTitle">
+    <h2 id="helpTitle">הצעות מהאותיות שנותרו</h2>
+    <div class="modes">
+      <button type="button" data-mode="search" aria-pressed="false">חיפוש מילים</button>
+      <button type="button" data-mode="build" aria-pressed="false">בנייה אוטומטית</button>
+    </div>
+    <div class="options" id="searchOptions" hidden>
+      <label>רק מילים שיש בהן <input id="contains" lang="he" autocomplete="off" placeholder="למשל: שר"></label>
+    </div>
+    <div class="options" id="buildOptions" hidden>
+      <label>עד <select id="most"><option>2</option><option selected>3</option><option>4</option></select> מילים</label>
+      <label>לפחות <select id="shortest"><option selected>2</option><option>3</option><option>4</option></select> אותיות במילה</label>
+    </div>
+    <p id="status" role="status"></p>
+    <div id="results"></div>
+    <button type="button" class="quiet" id="more" hidden>הצג עוד</button>
+  </section>
 </main>
-<footer>הכול רץ בדפדפן שלך. שום דבר לא נשלח ולא נשמר.</footer>
+<footer>
+  <p>הכול רץ בדפדפן שלך. מה שכותבים לא נשלח ולא נשמר.</p>
+  <p>רשימת המילים: <a href="http://hspell.ivrix.org.il/">Hspell</a> © 2000–2017 Nadav Har'El ו-Dan Kenigsberg, ברישיון <a href="LICENSE">AGPL-3.0</a>, דרך <a href="https://github.com/Dvd848/Crossword-Solver">Crossword Solver</a>.
+  סימון מילים נפוצות: <a href="tools/LICENSE-hebrew-wordnet.txt">Hebrew WordNet</a> © 2007 Noam Ordan ו-Shuly Wintner.</p>
+  <p><a href="https://github.com/haimkr/hebrew-anagrams">קוד המקור</a>, ברישיון AGPL-3.0.</p>
+</footer>
 
 <script>
 "use strict";
@@ -187,12 +236,115 @@ function render() {
   $("letters").textContent = left.join("") || (hasLetters ? "אין אותיות נותרות" : "כאן יופיעו האותיות של המשפט");
   $("letters").classList.toggle("none", !left.length);
   anagram.disabled = !hasLetters;
-  copy.disabled = !hasLetters || !tally(current).size;
+  copy.disabled = $("undo").disabled = !hasLetters || !tally(current).size;
   const done = hasLetters && !left.length ? "🎉 כל האותיות נוצלו! האנגרמה הושלמה!" : "";
   if ($("done").textContent !== done) $("done").textContent = done;
   grow(original);
   grow(anagram);
+  suggest();
 }
+
+// Suggestions. worker.js holds the word list and loads only when a mode is first chosen.
+const PAGE = 30;
+let mode = "", worker, request = 0, waiting, limit = PAGE, shownFor = "";
+
+function suggest() {
+  if (!mode) return;
+  const letters = remaining(original.value, current).join("");
+  const options = mode === "search" ? { contains: $("contains").value } : { most: +$("most").value, shortest: +$("shortest").value };
+  const asked = JSON.stringify([mode, letters, original.value, options]);
+  if (asked !== shownFor) limit = PAGE;
+  else if (limit === suggest.limit) return;
+  shownFor = asked;
+  suggest.limit = limit;
+  clearTimeout(waiting);
+  request++;  // An answer to an older question is ignored.
+  if (!letters) { show([], tally(original.value).size ? "כל האותיות כבר בשימוש." : "כתוב קודם משפט מקורי."); return; }
+  waiting = setTimeout(() => {
+    if (!worker) {
+      $("status").textContent = "טוען את רשימת המילים…";
+      try { worker = new Worker("worker.js"); } catch { return failed(); }
+      worker.onerror = failed;
+      worker.onmessage = ({ data }) => {
+        if (data.failed) failed();
+        else if (data.id === request) (data.mode === "build" ? showSets : showWords)(data);
+      };
+    }
+    const avoid = original.value.split(/[\s\-־]+/).map(w => [...w].filter(isLetter).map(norm).join("")).filter(Boolean);
+    worker.postMessage({ id: request, mode, letters, avoid, limit, ...options });
+  }, 150);
+}
+
+function failed() {
+  worker?.terminate();
+  worker = undefined;
+  shownFor = "";
+  show([], "רשימת המילים לא נטענה. בדוק את החיבור לרשת ונסה שוב.");
+}
+
+function show(nodes, status, more = false) {
+  $("results").replaceChildren(...nodes);
+  $("status").textContent = status;
+  $("more").hidden = !more;
+}
+
+function make(tag, className, text, props = {}) {
+  const node = Object.assign(document.createElement(tag), { className, ...props });
+  if (text) node.textContent = text;
+  return node;
+}
+
+const wordButton = (word, extra = "") => make("button", "word " + extra, word, { type: "button", title: "הוסף לאנגרמה", onclick: () => add([word]) });
+
+function showWords({ total, lists }) {
+  const nodes = lists.flatMap(({ length, total: all, words }) => {
+    const row = make("div", "words");
+    row.append(...words.map(w => wordButton(w)));
+    return [make("h3", "", `${length} אותיות (${all})`), row];
+  });
+  show(nodes, total ? `${total.toLocaleString("he")} מילים. לחיצה מוסיפה לאנגרמה.` : "לא נמצאו מילים.", lists.some(l => l.total > l.words.length));
+}
+
+function showSets({ total, complete, sets }) {
+  const list = make("ul", "sets");
+  list.append(...sets.map(set => {
+    const item = make("li");
+    item.append(...set.map(words => {
+      const slot = make("span", "slot");
+      slot.append(...words.map((w, i) => wordButton(w, i ? "other" : "")));
+      return slot;
+    }), make("button", "quiet all", "הוסף הכול", { type: "button", onclick: () => add(set.map(words => words[0])), ariaLabel: "הוסף הכול: " + set.map(words => words[0]).join(" ") }));
+    return item;
+  }));
+  const none = complete ? "לא נמצא צירוף שמנצל את כל האותיות. נסה יותר מילים, או בחר מילה בעצמך." : "לא נמצא צירוף בזמן הקצוב. בחר מילה אחת בעצמך, והכלי ישלים את השאר.";
+  show(total ? [list] : [], total
+    ? `${complete ? "" : "יותר מ-"}${total.toLocaleString("he")} צירופים. לחיצה על מילה מוסיפה אותה, וההצעות מתעדכנות לשאר האותיות. מילים באפור הן סידור אחר של אותן אותיות.`
+    : none, total > sets.length);
+}
+
+function setAnagram(text) {
+  current = anagram.value = text;
+  say("");
+  render();
+}
+
+function add(words) {
+  // A suggestion can be clicked just after the letters changed, so check it still fits.
+  const { kept, missing } = keepAvailable(original.value, words.join(" "), current);
+  if (!missing.length) setAnagram((current.trimEnd() + " " + kept).trimStart());
+}
+
+for (const button of document.querySelectorAll("[data-mode]")) button.addEventListener("click", () => {
+  mode = button.dataset.mode;
+  for (const other of document.querySelectorAll("[data-mode]")) other.setAttribute("aria-pressed", other === button);
+  $("searchOptions").hidden = mode !== "search";
+  $("buildOptions").hidden = mode !== "build";
+  show([], "מחפש…");
+  suggest();
+});
+for (const id of ["contains", "most", "shortest"]) $(id).addEventListener("input", suggest);
+$("more").addEventListener("click", () => { limit += PAGE * 3; suggest(); });
+$("undo").addEventListener("click", () => setAnagram(current.trimEnd().replace(/\S+$/, "").trimEnd()));
 
 original.addEventListener("input", () => {
   // Fixing a typo in the sentence keeps the anagram, minus letters the sentence no longer has.
