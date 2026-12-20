@@ -134,6 +134,7 @@ footer { max-width: 672px; margin: 14px auto 0; text-align: center; font-size: .
       <label>עד <select id="most"><option>2</option><option selected>3</option><option>4</option></select> מילים</label>
       <label>לפחות <select id="shortest"><option selected>2</option><option>3</option><option>4</option></select> אותיות במילה</label>
     </div>
+    <label class="check" id="prefixOption" hidden><input type="checkbox" id="prefixes"> כולל אותיות שימוש (ה, ו, ב, כ, ל, מ, ש)</label>
     <p id="status" role="status"></p>
     <div id="results"></div>
     <button type="button" class="quiet" id="more" hidden>הצג עוד</button>
@@ -252,6 +253,7 @@ function suggest() {
   if (!mode) return;
   const letters = remaining(original.value, current).join("");
   const options = mode === "search" ? { contains: $("contains").value } : { most: +$("most").value, shortest: +$("shortest").value };
+  options.prefixes = $("prefixes").checked;
   const asked = JSON.stringify([mode, letters, original.value, options]);
   if (asked !== shownFor) limit = PAGE;
   else if (limit === suggest.limit) return;
@@ -263,7 +265,7 @@ function suggest() {
   waiting = setTimeout(() => {
     if (!worker) {
       $("status").textContent = "טוען את רשימת המילים…";
-      try { worker = new Worker("worker.js"); } catch { return failed(); }
+      try { worker = new Worker("worker.js?v=3"); } catch { return failed(); }
       worker.onerror = failed;
       worker.onmessage = ({ data }) => {
         if (data.failed) failed();
@@ -339,10 +341,11 @@ for (const button of document.querySelectorAll("[data-mode]")) button.addEventLi
   for (const other of document.querySelectorAll("[data-mode]")) other.setAttribute("aria-pressed", other === button);
   $("searchOptions").hidden = mode !== "search";
   $("buildOptions").hidden = mode !== "build";
+  $("prefixOption").hidden = false;
   show([], "מחפש…");
   suggest();
 });
-for (const id of ["contains", "most", "shortest"]) $(id).addEventListener("input", suggest);
+for (const id of ["contains", "most", "shortest", "prefixes"]) $(id).addEventListener("input", suggest);
 $("more").addEventListener("click", () => { limit += PAGE * 3; suggest(); });
 $("undo").addEventListener("click", () => setAnagram(current.trimEnd().replace(/\S+$/, "").trimEnd()));
 

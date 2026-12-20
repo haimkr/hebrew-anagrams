@@ -8,6 +8,7 @@ https://haimkr.github.io/hebrew-anagrams/
 - אי אפשר להשתמש באות שלא נשארה במשפט.
 - **חיפוש מילים:** המילים שאפשר להרכיב מהאותיות שנותרו.
 - **בנייה אוטומטית:** צירופים של עד 4 מילים שמנצלים את כל האותיות שנותרו.
+- **אותיות שימוש:** אפשר לכלול בשני המצבים גם מילים עם ה, ו, ב, כ, ל, מ, ש וצירופים נפוצים שלהן, לפי הכללים של Hspell לכל מילה.
 - "העתק כהגדרה" מעתיק את האנגרמה עם מספר האותיות בכל מילה של המשפט המקורי, מהמילה האחרונה לראשונה.
 
 הכול רץ בדפדפן. מה שכותבים לא נשלח ולא נשמר.
@@ -16,13 +17,13 @@ https://haimkr.github.io/hebrew-anagrams/
 
 - `index.html`: הדף.
 - `worker.js`: חיפוש המילים.
-- `words.txt`: רשימת המילים, שנוצרה עם `node tools/build-words.mjs <תיקיית wordlists>` מהרשימות של Crossword Solver.
+- `words.txt`: רשימת המילים, שנוצרה עם `tools/build-words.mjs` מהרשימות של Crossword Solver ומנתוני אותיות השימוש של Hspell 1.4.
 
 ## רישיון וקרדיט
 
 הקוד ורשימת המילים ברישיון [GNU AGPL v3](LICENSE).
 
-- **[Hspell](http://hspell.ivrix.org.il/)**, © 2000–2017 Nadav Har'El, Dan Kenigsberg, ברישיון AGPL v3. כל המילים ב-`words.txt` באות ממנו. שונה כאן ב-20 בדצמבר 2026: הפורמט דחוס, מילים של אות אחת הוסרו ומילים נפוצות מסומנות.
+- **[Hspell](http://hspell.ivrix.org.il/)**, © 2000–2017 Nadav Har'El, Dan Kenigsberg, ברישיון AGPL v3. כל המילים ב-`words.txt` באות ממנו. שונה כאן ב-20 בדצמבר 2026: הפורמט דחוס, מילים של אות אחת הוסרו, מילים נפוצות מסומנות, ולכל מילה צורף כלל אותיות השימוש שלה מ-Hspell.
 - **[Crossword Solver](https://github.com/Dvd848/Crossword-Solver)**, ברישיון AGPL v3. ממנו נלקחו הרשימות בפורמט טקסט.
 - **Hebrew WordNet**, © 2007 Noam Ordan, Shuly Wintner, University of Haifa, ב[רישיון משלו](tools/LICENSE-hebrew-wordnet.txt). משמש רק לסימון מילים נפוצות.
 
