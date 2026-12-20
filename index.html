@@ -80,6 +80,7 @@ button:disabled { background: #e5e7eb; color: #4b5563; cursor: not-allowed; }
 .sets .other { background: #fff; color: #374151; border-color: #d1d5db; font-size: .9rem; padding: 6px 10px; }
 .slot { display: inline-flex; flex-wrap: wrap; gap: 4px; }
 .sets .all { margin-inline-start: auto; }
+#results.stale { opacity: .45; pointer-events: none; }
 #more { margin-top: 12px; }
 footer a { color: #1d4ed8; }
 footer p { margin: 4px 0; }
@@ -248,6 +249,14 @@ function render() {
 // Suggestions. worker.js holds the word list and loads only when a mode is first chosen.
 const PAGE = 30;
 let mode = "", worker, request = 0, waiting, limit = PAGE, shownFor = "";
+let busy = false, next;  // The worker gets one question at a time, and only the newest one waits.
+
+function send() {
+  if (busy || !next || !worker) return;
+  busy = true;
+  worker.postMessage(next);
+  next = undefined;
+}
 
 function suggest() {
   if (!mode) return;
@@ -261,31 +270,39 @@ function suggest() {
   suggest.limit = limit;
   clearTimeout(waiting);
   request++;  // An answer to an older question is ignored.
+  next = undefined;
   if (!letters) { show([], tally(original.value).size ? "כל האותיות כבר בשימוש." : "כתוב קודם משפט מקורי."); return; }
+  // Until the answer comes, the old suggestions are greyed out, because they may not fit any more.
+  $("results").classList.add("stale");
+  $("status").textContent = worker ? "מחפש…" : "טוען את רשימת המילים…";
   waiting = setTimeout(() => {
     if (!worker) {
-      $("status").textContent = "טוען את רשימת המילים…";
       try { worker = new Worker("worker.js?v=3"); } catch { return failed(); }
       worker.onerror = failed;
       worker.onmessage = ({ data }) => {
-        if (data.failed) failed();
-        else if (data.id === request) (data.mode === "build" ? showSets : showWords)(data);
+        busy = false;
+        if (data.failed) return failed();
+        send();
+        if (data.id === request) (data.mode === "build" ? showSets : showWords)(data);
       };
     }
     const avoid = original.value.split(/[\s\-־]+/).map(w => [...w].filter(isLetter).map(norm).join("")).filter(Boolean);
-    worker.postMessage({ id: request, mode, letters, avoid, limit, ...options });
+    next = { id: request, mode, letters, avoid, limit, ...options };
+    send();
   }, 150);
 }
 
 function failed() {
   worker?.terminate();
-  worker = undefined;
+  worker = next = undefined;
+  busy = false;
   shownFor = "";
   show([], "רשימת המילים לא נטענה. בדוק את החיבור לרשת ונסה שוב.");
 }
 
 function show(nodes, status, more = false) {
   $("results").replaceChildren(...nodes);
+  $("results").classList.remove("stale");
   $("status").textContent = status;
   $("more").hidden = !more;
 }
@@ -343,6 +360,7 @@ for (const button of document.querySelectorAll("[data-mode]")) button.addEventLi
   $("buildOptions").hidden = mode !== "build";
   $("prefixOption").hidden = false;
   show([], "מחפש…");
+  shownFor = "";  // Choosing the same mode again must search again.
   suggest();
 });
 for (const id of ["contains", "most", "shortest", "prefixes"]) $(id).addEventListener("input", suggest);
