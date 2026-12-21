@@ -1,10 +1,10 @@
 // Builds words.txt from the word lists of https://github.com/Dvd848/Crossword-Solver
 // and from Hspell 1.4 (Debian package hspell): its data files and its program file, which holds the table of grammar codes.
 // The program file is only read, never run.
-// How common a word is comes from the file that tools/fetch-pairs.mjs makes from Google Books Ngrams (heb, 20200217, 2-grams, part 8 of 0-9):
-// lines of "word word<tab>times printed since 1950", for pairs of Hebrew words printed at least 40 times. It says how often a word is the second of a pair.
-//   node tools/build-words.mjs <wordlists folder of Crossword Solver> <the package's usr folder> <pairs file>
-// Every word comes from Hspell. The pairs, Hebrew WordNet and the short list below only say which words are common.
+// How common a word is comes from the file that tools/fetch-words.mjs makes from Google Books Ngrams (heb, 20200217).
+// Names of well-known people that Hspell lacks come from the file that tools/fetch-names.mjs makes from Wikidata.
+//   node tools/build-words.mjs <wordlists folder of Crossword Solver> <the package's usr folder> <word counts> <names>
+// Hebrew WordNet and the short list below only say which words are common.
 // The first line of words.txt lists the kinds of words, most common first: Hspell's prefix rule, then what the word can be.
 // Every other line is a word: how many letters it shares with the line before (one base-36 digit), the rest of the word,
 // its kind as a number in letters (a = 0, z = 25, Ba = 26), how common it is, from 1 to 9 (left out when it is rare),
@@ -15,8 +15,8 @@ import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { gunzipSync } from "node:zlib";
 
-const [folder, hspell, pairs] = process.argv.slice(2);
-if (!folder || !hspell || !pairs) throw new Error("Give the wordlists folder, the Hspell usr folder and the pairs file.");
+const [folder, hspell, counts, people] = process.argv.slice(2);
+if (!people) throw new Error("Give the wordlists folder, the Hspell usr folder, the word counts and the names.");
 
 const open = file => { const data = readFileSync(join(hspell, file)); return data[0] === 0x1f ? gunzipSync(data) : data; };
 
@@ -80,9 +80,25 @@ const read = name => readdirSync(join(folder, name))
   .filter(Boolean);
 
 const common = new Set([...read("wordnet"), ...FUNCTION_WORDS]);
-const words = [...new Set(read("hspell"))].filter(w => (w.match(/[א-ת]/g) || []).length >= 2).sort();
+const printed = new Map(readFileSync(counts, "utf8").trim().split("\n").map(line => {
+  const [word, times] = line.split("\t");
+  return [word, Number(times)];
+}));
+const known = [...new Set(read("hspell"))].filter(w => (w.match(/[א-ת]/g) || []).length >= 2), inHspell = new Set(known);
+
+// First names and surnames, when they are printed often enough to be recognised or belong to someone well known today.
+const NAME = [8, 1 | 1 << 13].map(n => n.toString(36)).join(".");  // Takes no ה, and is a noun that is a name.
+const editions = new Map();  // Each name -> the most Wikipedia editions that someone with it has.
+for (const line of readFileSync(people, "utf8").trim().split("\n")) {
+  const [full, count] = line.split("\t");
+  for (const name of full.replace(/\(.*?\)/g, "").split(/[\s\-־]+/)) editions.set(name, Math.max(editions.get(name) || 0, Number(count)));
+}
+const names = [...editions.keys()].filter(name => /^[א-ת][א-ת']*$/.test(name) && name.replace(/'/g, "").length >= 3
+  && !inHspell.has(name) && (printed.get(name) >= 1000 || editions.get(name) >= 100));
+const words = [...known, ...names].sort();
 
 const kindOf = wordKinds(), uses = new Map();
+for (const name of names) { kindOf.set(name, NAME); baseForms.set(name, [name]); }
 for (const word of words) {
   const kind = kindOf.get(word);
   if (kind === undefined) throw new Error("No grammar for " + word);
@@ -91,15 +107,9 @@ for (const word of words) {
 const kinds = [...uses.keys()].sort((a, b) => uses.get(b) - uses.get(a)), kindPlace = new Map(kinds.map((kind, i) => [kind, i]));
 const inLetters = n => (n >= 26 ? inLetters(Math.floor(n / 26)).toUpperCase() : "") + String.fromCharCode(97 + n % 26);
 
-// How often each word is the second of a pair.
-const printed = new Map();
-for (const line of readFileSync(pairs, "utf8").split("\n")) {
-  const [, word, times] = /^\S+ (\S+)\t(\d+)/.exec(line) || [];
-  if (word) printed.set(word, (printed.get(word) || 0) + Number(times));
-}
-// Every step is about three times as common as the one before. Words on the common lists go up one step.
+// Every step is about six times as common as the one before. Words on the common lists go up one step.
 const level = word => {
-  const times = printed.get(word), step = times ? Math.round((Math.log10(times) - 1.6) * 2) + 1 : 0;
+  const times = printed.get(word), step = times ? Math.round((Math.log10(times) - 1.6) * 1.3) + 1 : 0;
   return Math.min(9, common.has(word) ? Math.max(2, step + 1) : step) || "";
 };
 
@@ -126,4 +136,4 @@ const lines = words.map(word => {
   return shared.toString(36) + word.slice(shared) + inLetters(kindPlace.get(kindOf.get(word))) + level(word) + forms(word);
 });
 writeFileSync(new URL("../words.txt", import.meta.url), [kinds.join(" "), ...lines].join("\n") + "\n");
-console.log(`${words.length} words, ${words.filter(level).length} common, ${kinds.length} kinds`);
+console.log(`${words.length} words, ${names.length} of them names, ${words.filter(level).length} common, ${kinds.length} kinds`);

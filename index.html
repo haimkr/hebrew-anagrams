@@ -47,7 +47,7 @@ button {
 }
 button:hover { background: #1e40af; }
 button:disabled { background: #e5e7eb; color: #4b5563; cursor: not-allowed; }
-:is(textarea, button, input, a):focus-visible { outline: 3px solid #1f2937; outline-offset: 2px; }
+:is(textarea, button, input, a, summary, select):focus-visible { outline: 3px solid #1f2937; outline-offset: 2px; }
 .message { margin: 8px 0 0; padding: 6px 12px; border-radius: 8px; border: 1px solid; }
 .message:empty { display: none; }
 .message.bad { background: #fee2e2; border-color: #b91c1c; color: #991b1b; }
@@ -61,6 +61,7 @@ button:disabled { background: #e5e7eb; color: #4b5563; cursor: not-allowed; }
 #done { margin-top: 14px; border-width: 2px; font-weight: 600; text-align: center; }
 .quiet { background: #fff; color: #1d4ed8; border: 1px solid #1d4ed8; }
 .quiet:hover { background: #eff6ff; }
+.quiet:disabled { background: #f9fafb; color: #6b7280; border-color: #d1d5db; }
 .help { margin-top: 22px; }
 .modes { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 4px 0 12px; }
 .modes button { background: #f3e8ff; color: #581c87; }
@@ -76,17 +77,46 @@ button:disabled { background: #e5e7eb; color: #4b5563; cursor: not-allowed; }
 .words { display: flex; flex-wrap: wrap; gap: 8px; }
 .word { padding: 6px 14px; background: #eff6ff; color: #1e3a8a; border: 1px solid #93c5fd; font-weight: 500; }
 .word:hover { background: #dbeafe; }
-.sets { list-style: none; margin: 0; padding: 0; }
-.sets li { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 0; border-top: 1px solid #e5e7eb; }
-.sets .other { background: #fff; color: #374151; border-color: #d1d5db; font-size: .9rem; padding: 6px 10px; }
-.slot { display: inline-flex; flex-wrap: wrap; gap: 4px; }
-.sets .all { margin-inline-start: auto; }
+.sets, .saved ul { list-style: none; margin: 0; padding: 0; }
+.sets li { padding: 6px 0; border-top: 1px solid #e5e7eb; }
+.line { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.line .word { padding: 6px 10px; }
+.line .tools { display: inline-flex; gap: 6px; margin-inline-start: auto; }
+.tools button { min-width: 44px; padding: 6px 10px; }
+.others { margin: 6px 0 4px; padding: 8px; border-radius: 8px; background: #f9fafb; }
+.others p { margin: 0 0 6px; font-size: .9rem; color: #4b5563; }
+.others .words + p { margin-top: 8px; }
+.other { background: #fff; color: #374151; border-color: #9ca3af; font-size: .95rem; padding: 6px 10px; }
+.other[aria-pressed=true] { background: #dbeafe; color: #1e3a8a; border-color: #1d4ed8; }
+.hiding .word { background: #fef2f2; color: #991b1b; border-color: #fca5a5; }
+#chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+#chips:empty, #chipTools[hidden] { display: none; }
+#chips button { padding: 6px 12px; background: #eff6ff; color: #1e3a8a; border: 1px solid #93c5fd; }
+#chips button[aria-pressed=true] { background: #1d4ed8; color: #fff; }
+#chipTools { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+#chipTools button { padding: 6px 12px; }
+#bar {
+  position: sticky; bottom: 0; z-index: 2; margin: 18px -24px -24px; padding: 10px 24px 12px;
+  background: #fff; border-top: 2px solid #c4b5fd; border-radius: 0 0 16px 16px;
+}
+#barText { margin: 0 0 8px; overflow-wrap: anywhere; }
+#barText b { font-size: 1.1rem; }
+#barText span { color: #6b21a8; }
+.buttons { display: flex; flex-wrap: wrap; gap: 8px; }
+.buttons button { flex: 1 1 auto; padding: 8px 12px; }
+details { margin-top: 18px; padding: 0 12px; border: 1px solid #d1d5db; border-radius: 8px; }
+summary { min-height: 44px; padding: 9px 0; font-weight: 600; cursor: pointer; }
+.saved h3 { margin: 8px 0 4px; font-size: 1rem; color: #4b5563; }
+.saved li { padding: 8px 0; border-top: 1px solid #e5e7eb; }
+.saved input { width: 100%; min-height: 44px; margin: 6px 0; padding: 4px 10px; border: 1px solid #6b7280; border-radius: 8px; font: inherit; }
+#status:focus { outline: none; }
+#helpTitle { scroll-margin-top: 8px; }
 #results.stale { opacity: .45; pointer-events: none; }
 #more { margin-top: 12px; }
 footer a { color: #1d4ed8; }
 footer p { margin: 4px 0; }
 footer { max-width: 672px; margin: 14px auto 0; text-align: center; font-size: .9rem; color: #4b5563; }
-@media (max-width: 480px) { body { padding: 8px; } main { padding: 16px; } h1 { font-size: 1.5rem; } }
+@media (max-width: 480px) { body { padding: 8px; } main { padding: 16px; } #bar { margin: 16px -16px -16px; padding: 8px 16px 10px; } .buttons button { padding: 8px 4px; font-size: .95rem; } .buttons { gap: 6px; } .line { gap: 4px; } .line .word { padding: 6px 8px; } .line .tools { gap: 3px; } .line .tools button { min-width: 40px; padding: 6px 2px; } h1 { font-size: 1.5rem; } }
 </style>
 </head>
 <body>
@@ -110,18 +140,23 @@ footer { max-width: 672px; margin: 14px auto 0; text-align: center; font-size: .
     <label for="anagram">האנגרמה שלך</label>
     <textarea id="anagram" rows="1" lang="he" spellcheck="false" autocomplete="off" placeholder="נסה ליצור אנגרמה כאן" aria-describedby="message" disabled></textarea>
     <div class="row">
-      <label class="check" title="אות שכבר נוצלה תעבור למקום שבו הקלדת אותה"><input type="checkbox" id="swap"> מצב החלפת אותיות</label>
-      <button type="button" class="quiet" id="undo" disabled>מחק מילה אחרונה</button>
-      <button type="button" id="copy" disabled>העתק כהגדרה</button>
+      <label class="check"><input type="checkbox" id="swap" aria-describedby="swapHint"> מצב החלפת אותיות</label>
+      <span class="hint" id="swapHint">אות שכבר נוצלה תעבור למקום שבו מקלידים אותה</span>
     </div>
-    <p class="message" id="message" role="status"></p>
+    <div id="chips" role="group" aria-label="המילים באנגרמה. לחיצה על מילה פותחת פעולות"></div>
+    <div id="chipTools" role="group" aria-label="פעולות על המילה" hidden>
+      <button type="button" class="quiet" data-chip="earlier">→ הקדם</button>
+      <button type="button" class="quiet" data-chip="later">אחר ←</button>
+      <button type="button" class="quiet" data-chip="lock">נעל</button>
+      <button type="button" class="quiet" data-chip="remove">הסר</button>
+      <button type="button" class="quiet" data-chip="keep">השאר רק נעולות</button>
+    </div>
   </div>
 
   <section class="left" aria-labelledby="leftTitle">
     <h2 id="leftTitle">אותיות נותרות (<span id="count">0</span>)</h2>
     <p id="letters" class="none">אין אותיות נותרות</p>
   </section>
-  <p class="message good" id="done" role="status"></p>
 
   <section class="help" aria-labelledby="helpTitle">
     <h2 id="helpTitle">הצעות מהאותיות שנותרו</h2>
@@ -137,17 +172,41 @@ footer { max-width: 672px; margin: 14px auto 0; text-align: center; font-size: .
       <label>לפחות <select id="shortest"><option selected>2</option><option>3</option><option>4</option></select> אותיות במילה</label>
     </div>
     <div class="choices" id="prefixOption" hidden>
-      <label class="check"><input type="checkbox" id="prefixes"> כולל אותיות שימוש (ה, ו, ב, כ, ל, מ, ש)</label>
+      <label class="check"><input type="checkbox" id="prefixes" checked> כולל אותיות שימוש (ה, ו, ב, כ, ל, מ, ש)</label>
       <label class="check"><input type="checkbox" id="family" checked> בלי מילים ממשפחת המילים של המשפט</label>
+      <label class="check"><input type="checkbox" id="hiding"> לחיצה על מילה מסתירה אותה מעכשיו</label>
     </div>
-    <p id="status" role="status"></p>
+    <p id="status" role="status" tabindex="-1"></p>
     <div id="results"></div>
     <button type="button" class="quiet" id="more" hidden>הצג עוד</button>
   </section>
+
+  <details class="saved" id="savedBox" hidden>
+    <summary>מועדפים (<span id="savedCount">0</span>)</summary>
+    <div id="savedList"></div>
+  </details>
+  <details id="bannedBox" hidden>
+    <summary>מילים שהסתרת (<span id="bannedCount">0</span>)</summary>
+    <p class="hint">לחיצה על מילה מחזירה אותה להצעות.</p>
+    <div class="words" id="bannedList" style="padding-bottom: 12px"></div>
+  </details>
+
+  <div id="bar" role="region" aria-label="האנגרמה עד עכשיו" hidden>
+    <p class="message good" id="done" role="status" style="margin: 0 0 8px"></p>
+    <p class="message" id="message" role="status" style="margin: 0 0 8px"></p>
+    <p id="barText"></p>
+    <div class="buttons">
+      <button type="button" class="quiet" id="undo" aria-label="מחק מילה אחרונה">↶ מחק</button>
+      <button type="button" class="quiet" id="save">☆ שמור</button>
+      <button type="button" class="quiet" id="share" aria-label="שתף קישור לאנגרמה">שתף</button>
+      <button type="button" id="copy" aria-label="העתק כהגדרה, עם מספר האותיות" title="האנגרמה עם מספר האותיות של המשפט, כמו בהגדרה">העתק</button>
+    </div>
+  </div>
 </main>
 <footer>
-  <p>הכול רץ בדפדפן שלך. מה שכותבים לא נשלח ולא נשמר.</p>
+  <p>הכול רץ בדפדפן שלך, ומה שכותבים לא נשלח לשום מקום. הטיוטה, המועדפים והמילים שהסתרת נשמרים רק בדפדפן הזה.</p>
   <p>רשימת המילים: <a href="http://hspell.ivrix.org.il/">Hspell</a> © 2000–2017 Nadav Har'El ו-Dan Kenigsberg, ברישיון <a href="LICENSE">AGPL-3.0</a>, דרך <a href="https://github.com/Dvd848/Crossword-Solver">Crossword Solver</a>.
+  שמות של אנשים מוכרים: <a href="https://www.wikidata.org/">Wikidata</a>, ברישיון <a href="https://creativecommons.org/publicdomain/zero/1.0/deed.he">CC0</a>.
   סימון מילים נפוצות: <a href="tools/LICENSE-hebrew-wordnet.txt">Hebrew WordNet</a> © 2007 Noam Ordan ו-Shuly Wintner,
   ו-<a href="http://storage.googleapis.com/books/ngrams/books/datasetsv3.html">Google Books Ngrams</a> ברישיון <a href="https://creativecommons.org/licenses/by/3.0/">CC BY 3.0</a>, בעיבוד שלנו.</p>
   <p><a href="https://github.com/haimkr/hebrew-anagrams">קוד המקור</a>, ברישיון AGPL-3.0.</p>
@@ -215,6 +274,17 @@ function clue(source, text) {
 
 let current = "", timer;
 
+// What is kept in this browser. Private windows may refuse, and then the page works without saving.
+const STORE = "hebrew-anagrams";
+const kept = { original: "", anagram: "", saved: [], banned: [], locked: [], options: {} };
+try {
+  const old = JSON.parse(localStorage.getItem(STORE)) || {};
+  for (const key of Object.keys(kept)) if (old[key] && typeof old[key] === typeof kept[key] && Array.isArray(old[key]) === Array.isArray(kept[key])) kept[key] = old[key];
+} catch { /* Nothing saved, or saving is off. */ }
+function store() {
+  try { localStorage.setItem(STORE, JSON.stringify(kept)); return true; } catch { return false; }
+}
+
 function say(text, good = false) {
   clearTimeout(timer);
   $("message").textContent = text;
@@ -243,17 +313,122 @@ function render() {
   $("letters").textContent = left.join("") || (hasLetters ? "אין אותיות נותרות" : "כאן יופיעו האותיות של המשפט");
   $("letters").classList.toggle("none", !left.length);
   anagram.disabled = !hasLetters;
-  copy.disabled = $("undo").disabled = !hasLetters || !tally(current).size;
+  const started = hasLetters && tally(current).size > 0;
+  for (const id of ["copy", "undo", "save"]) $(id).disabled = !started;
+  $("bar").hidden = !hasLetters;
+  $("barText").replaceChildren(make("b", "", current.trim() || "עוד לא נבחרו מילים"), document.createTextNode(left.length ? " · נותרו: " : ""), make("span", "", left.join(" ")));
+  $("save").textContent = isSaved(original.value, current) ? "★ נשמר" : "☆ שמור";
+  renderChips();
   const done = hasLetters && !left.length ? "🎉 כל האותיות נוצלו! האנגרמה הושלמה!" : "";
   if ($("done").textContent !== done) $("done").textContent = done;
   grow(original);
   grow(anagram);
+  if (kept.original !== original.value || kept.anagram !== current) {
+    kept.original = original.value;
+    kept.anagram = current;
+    store();
+  }
   suggest();
 }
 
+// The chosen words as buttons, to reorder, lock or remove them.
+let chosen = -1;
+const wordsOf = text => text.trim().split(/\s+/).filter(Boolean);
+function renderChips() {
+  const words = wordsOf(current);
+  if (chosen >= words.length) chosen = -1;
+  const locked = kept.locked.filter(w => words.includes(w));
+  if (locked.length !== kept.locked.length) { kept.locked = locked; store(); }
+  $("chips").replaceChildren(...words.map((word, i) => {
+    const chip = make("button", "", (locked.includes(word) ? "🔒 " : "") + word, { type: "button", onclick: () => { chosen = chosen === i ? -1 : i; renderChips(); $("chips").children[i].focus(); } });
+    chip.setAttribute("aria-pressed", chosen === i);
+    return chip;
+  }));
+  const tool = name => document.querySelector(`[data-chip=${name}]`);
+  $("chipTools").hidden = chosen < 0;
+  tool("earlier").disabled = chosen <= 0;
+  tool("later").disabled = chosen >= words.length - 1;
+  tool("lock").textContent = locked.includes(words[chosen]) ? "בטל נעילה" : "נעל";
+  tool("keep").hidden = !locked.length || locked.length === words.length;
+}
+function chipAction(action) {
+  const words = wordsOf(current), word = words[chosen];
+  if (word === undefined) return;
+  if (action === "lock") {
+    kept.locked = kept.locked.includes(word) ? kept.locked.filter(w => w !== word) : [...kept.locked, word];
+    store();
+    renderChips();
+    return;
+  }
+  if (action === "remove") { words.splice(chosen, 1); chosen = -1; }
+  else if (action === "keep") { words.splice(0, words.length, ...words.filter(w => kept.locked.includes(w))); chosen = -1; }
+  else {
+    const to = chosen + (action === "earlier" ? -1 : 1);
+    if (to < 0 || to >= words.length) return;
+    [words[chosen], words[to]] = [words[to], words[chosen]];
+    chosen = to;
+  }
+  setAnagram(words.join(" "));
+}
+
+// Favourites, grouped by sentence, and the words the user chose never to see.
+const sameText = (a, b) => wordsOf(a).join(" ") === wordsOf(b).join(" ");
+const isSaved = (source, text) => kept.saved.some(s => sameText(s.source, source) && sameText(s.text, text));
+function toggleSaved(source, text, note = "") {
+  if (isSaved(source, text)) kept.saved = kept.saved.filter(s => !(sameText(s.source, source) && sameText(s.text, text)));
+  else kept.saved.unshift({ source: source.trim(), text: text.trim(), note });
+  if (!store()) say("הדפדפן לא מאפשר שמירה, אז זה יישמר רק עד סגירת הדף");
+  renderSaved();
+}
+function renderSaved() {
+  $("savedBox").hidden = !kept.saved.length;
+  $("savedCount").textContent = kept.saved.length;
+  const bySource = new Map();
+  for (const item of kept.saved) bySource.set(item.source, [...(bySource.get(item.source) || []), item]);
+  $("savedList").replaceChildren(...[...bySource].flatMap(([source, items]) => {
+    const list = make("ul");
+    list.append(...items.map(item => {
+      const row = make("li"), buttons = make("div", "buttons");
+      const note = make("input", "", "", { value: item.note || "", placeholder: "הערה, למשל רעיון להגדרה", ariaLabel: "הערה: " + item.text, oninput: () => { item.note = note.value; store(); } });
+      buttons.append(
+        make("button", "quiet", "פתח", { type: "button", onclick: () => open(item.source, item.text) }),
+        make("button", "quiet", "העתק", { type: "button", onclick: () => copyText(clue(item.source, item.text)) }),
+        make("button", "quiet", "מחק", { type: "button", onclick: () => { toggleSaved(item.source, item.text); render(); $("savedBox").querySelector("summary").focus(); } }));
+      row.append(make("b", "", item.text), note, buttons);
+      return row;
+    }));
+    return [make("h3", "", source), list];
+  }));
+}
+function open(source, text) {
+  original.value = source;
+  chosen = -1;
+  setAnagram(keepAvailable(source, text).kept);
+  scrollTo({ top: 0 });
+  original.focus({ preventScroll: true });
+}
+function ban(word) {
+  if (!kept.banned.includes(word)) kept.banned.push(word);
+  store();
+  renderBanned();
+  picked = true;
+  suggest();
+}
+function renderBanned() {
+  $("bannedBox").hidden = !kept.banned.length;
+  $("bannedCount").textContent = kept.banned.length;
+  $("bannedList").replaceChildren(...kept.banned.map(word => make("button", "word", word, { type: "button", ariaLabel: "החזר: " + word, onclick: () => {
+    kept.banned = kept.banned.filter(w => w !== word);
+    store();
+    renderBanned();
+    suggest();
+  } })));
+}
+
 // Suggestions. worker.js holds the word list and loads only when a mode is first chosen.
-const PAGE = 30;
-let mode = "", worker, request = 0, waiting, limit = PAGE, shownFor = "";
+const PAGE = { search: 30, build: 10 };
+let mode = "", worker, request = 0, waiting, limit = 0, shownFor = "";
+let picked = false;  // A suggestion was just pressed, so its button is about to disappear.
 let busy = false, next;  // The worker gets one question at a time, and only the newest one waits.
 
 function send() {
@@ -269,8 +444,9 @@ function suggest() {
   const options = mode === "search" ? { contains: $("contains").value } : { most: +$("most").value, shortest: +$("shortest").value };
   options.prefixes = $("prefixes").checked;
   options.family = $("family").checked;
+  options.banned = kept.banned.map(word => [...word].filter(isLetter).map(norm).join(""));
   const asked = JSON.stringify([mode, letters, original.value, options]);
-  if (asked !== shownFor) limit = PAGE;
+  if (asked !== shownFor) limit = PAGE[mode];
   else if (limit === suggest.limit) return;
   shownFor = asked;
   suggest.limit = limit;
@@ -283,7 +459,7 @@ function suggest() {
   $("status").textContent = worker ? "מחפש…" : "טוען את רשימת המילים…";
   waiting = setTimeout(() => {
     if (!worker) {
-      try { worker = new Worker("worker.js?v=5"); } catch { return failed(); }
+      try { worker = new Worker("worker.js?v=6"); } catch { return failed(); }
       worker.onerror = failed;
       worker.onmessage = ({ data }) => {
         busy = false;
@@ -307,10 +483,15 @@ function failed() {
 }
 
 function show(nodes, status, more = false) {
+  const inside = $("results").contains(document.activeElement);
   $("results").replaceChildren(...nodes);
   $("results").classList.remove("stale");
   $("status").textContent = status;
   $("more").hidden = !more;
+  // The pressed button is gone, so put the reader at the top of the new suggestions.
+  if (inside || picked) $("status").focus({ preventScroll: true });
+  if (picked) $("helpTitle").scrollIntoView({ block: "start" });
+  picked = false;
 }
 
 function make(tag, className, text, props = {}) {
@@ -319,31 +500,73 @@ function make(tag, className, text, props = {}) {
   return node;
 }
 
-const wordButton = (word, extra = "") => make("button", "word " + extra, word, { type: "button", title: "הוסף לאנגרמה", onclick: () => add([word]) });
+const pick = words => $("hiding").checked && words.length === 1 ? ban(words[0]) : add(words);
+const wordButton = (word, extra = "") => make("button", "word " + extra, word, { type: "button", onclick: () => pick([word]) });
 
+const FEW = 10;  // Words of one length to show before "more".
 function showWords({ total, lists }) {
   const nodes = lists.flatMap(({ length, total: all, words }) => {
     const row = make("div", "words");
-    row.append(...words.map(w => wordButton(w)));
-    return [make("h3", "", `${length} אותיות (${all})`), row];
+    row.append(...words.slice(0, FEW).map(w => wordButton(w)));
+    if (words.length > FEW) {
+      const rest = make("button", "quiet", `עוד ${words.length - FEW}`, { type: "button", ariaLabel: `עוד ${words.length - FEW} מילים של ${length} אותיות`, onclick: () => {
+        rest.replaceWith(...words.slice(FEW).map(w => wordButton(w)));
+        row.children[FEW].focus();
+      } });
+      row.append(rest);
+    }
+    return [make("h3", "", `${length} אותיות (${all.toLocaleString("he")})`), row];
   });
   show(nodes, total ? `${total.toLocaleString("he")} מילים. לחיצה מוסיפה לאנגרמה.` : "לא נמצאו מילים.", lists.some(l => l.total > l.words.length));
 }
 
+// One set on one line. ⋯ opens the other words that each group of letters can make, and pressing one puts it in the line.
+function setLine(set) {
+  const item = make("li"), line = make("div", "line"), now = set.map(words => words[0]);
+  const whole = () => wordsOf(current + " " + now.join(" ")).join(" ");
+  const others = make("div", "others", "", { hidden: true });
+  const draw = () => {
+    const star = isSaved(original.value, whole());
+    const tools = make("span", "tools");
+    const buttons = [
+      make("button", "quiet", star ? "★" : "☆", { type: "button", ariaLabel: (star ? "הסר מהמועדפים: " : "שמור במועדפים: ") + whole(), onclick: () => { toggleSaved(original.value, whole()); draw(); line.querySelector(".tools button").focus(); } }),
+      make("button", "quiet", "+", { type: "button", ariaLabel: "הוסף הכול: " + now.join(" "), onclick: () => add(now) }),
+    ];
+    if (set.some(words => words.length > 1)) {
+      const more = make("button", "quiet", "⋯", { type: "button", ariaLabel: "מילים אחרות מאותן אותיות: " + now.join(" "), onclick: () => { others.hidden = !others.hidden; draw(); line.querySelector("[aria-expanded]").focus(); } });
+      more.setAttribute("aria-expanded", !others.hidden);
+      buttons.splice(1, 0, more);
+    }
+    tools.append(...buttons);
+    line.replaceChildren(...now.map(w => wordButton(w)), tools);
+    if (others.hidden) return;
+    others.replaceChildren(...set.flatMap((words, slot) => {
+      if (words.length < 2) return [];
+      const row = make("div", "words");
+      row.append(...words.map(w => {
+        const button = make("button", "word other", w, { type: "button", onclick: () => {
+          if ($("hiding").checked) return ban(w);
+          now[slot] = w;
+          draw();
+          [...others.querySelectorAll("button")].find(b => b.textContent === w)?.focus();
+        } });
+        button.setAttribute("aria-pressed", w === now[slot]);
+        return button;
+      }));
+      return [make("p", "", "במקום " + now[slot] + ":"), row];
+    }));
+  };
+  draw();
+  item.append(line, others);
+  return item;
+}
+
 function showSets({ total, complete, sets }) {
   const list = make("ul", "sets");
-  list.append(...sets.map(set => {
-    const item = make("li");
-    item.append(...set.map(words => {
-      const slot = make("span", "slot");
-      slot.append(...words.map((w, i) => wordButton(w, i ? "other" : "")));
-      return slot;
-    }), make("button", "quiet all", "הוסף הכול", { type: "button", onclick: () => add(set.map(words => words[0])), ariaLabel: "הוסף הכול: " + set.map(words => words[0]).join(" ") }));
-    return item;
-  }));
+  list.append(...sets.map(setLine));
   const none = complete ? "לא נמצא צירוף שמנצל את כל האותיות. נסה יותר מילים, או בחר מילה בעצמך." : "לא נמצא צירוף בזמן הקצוב. בחר מילה אחת בעצמך, והכלי ישלים את השאר.";
   show(total ? [list] : [], total
-    ? `${complete ? "" : "יותר מ-"}${total.toLocaleString("he")} צירופים. לחיצה על מילה מוסיפה אותה, וההצעות מתעדכנות לשאר האותיות. מילים באפור הן סידור אחר של אותן אותיות.`
+    ? `${complete ? "" : "יותר מ-"}${total.toLocaleString("he")} צירופים. לחיצה על מילה מוסיפה רק אותה, + מוסיף את כל השורה, ⋯ מראה מילים אחרות מאותן אותיות.`
     : none, total > sets.length);
 }
 
@@ -356,7 +579,9 @@ function setAnagram(text) {
 function add(words) {
   // A suggestion can be clicked just after the letters changed, so check it still fits.
   const { kept, missing } = keepAvailable(original.value, words.join(" "), current);
-  if (!missing.length) setAnagram((current.trimEnd() + " " + kept).trimStart());
+  if (missing.length) return;
+  picked = true;
+  setAnagram((current.trimEnd() + " " + kept).trimStart());
 }
 
 for (const button of document.querySelectorAll("[data-mode]")) button.addEventListener("click", () => {
@@ -369,8 +594,25 @@ for (const button of document.querySelectorAll("[data-mode]")) button.addEventLi
   shownFor = "";  // Choosing the same mode again must search again.
   suggest();
 });
-for (const id of ["contains", "most", "shortest", "prefixes", "family"]) $(id).addEventListener("input", suggest);
-$("more").addEventListener("click", () => { limit += PAGE * 3; suggest(); });
+for (const id of ["contains", "most", "shortest", "prefixes", "family"]) $(id).addEventListener("input", () => {
+  if (id !== "contains") { kept.options[id] = $(id).type === "checkbox" ? $(id).checked : $(id).value; store(); }
+  suggest();
+});
+$("hiding").addEventListener("change", () => $("results").classList.toggle("hiding", $("hiding").checked));
+for (const button of document.querySelectorAll("[data-chip]")) button.addEventListener("click", () => {
+  chipAction(button.dataset.chip);
+  if (button.disabled || $("chipTools").hidden) ($("chips").children[Math.max(chosen, 0)] || anagram).focus();
+});
+$("save").addEventListener("click", () => { toggleSaved(original.value, current); render(); });
+$("share").addEventListener("click", async () => {
+  // The part after # stays in the browser and isn't sent to the site.
+  const url = location.origin + location.pathname + "#" + new URLSearchParams({ s: original.value.trim(), a: current.trim() });
+  if (navigator.share && matchMedia("(pointer: coarse)").matches) {
+    try { await navigator.share({ title: "אנגרמה", url }); return; } catch (error) { if (error.name === "AbortError") return; }
+  }
+  copyText(url, "✓ הקישור הועתק");
+});
+$("more").addEventListener("click", () => { limit += PAGE[mode] * 3; suggest(); });
 $("undo").addEventListener("click", () => setAnagram(current.trimEnd().replace(/\S+$/, "").trimEnd()));
 
 original.addEventListener("input", () => {
@@ -394,17 +636,39 @@ anagram.addEventListener("input", () => {
 
 $("spell").addEventListener("change", e => { original.spellcheck = e.target.checked; });
 
-copy.addEventListener("click", async () => {
+async function copyText(text, done = "✓ הועתק ללוח") {
   try {
-    await navigator.clipboard.writeText(clue(original.value, current));
-    say("✓ הועתק ללוח", true);
+    await navigator.clipboard.writeText(text);
+    say(done, true);
   } catch {
     say("ההעתקה לא הצליחה");
   }
+}
+copy.addEventListener("click", () => {
+  const left = remaining(original.value, current).length;
+  copyText(clue(original.value, current), left ? `✓ הועתק, אבל נשארו ${left === 1 ? "אות אחת" : left + " אותיות"} בלי שימוש` : undefined);
 });
 
-addEventListener("resize", render);
-render();
+// Start from a shared link, or from the last draft. A link never erases a draft: it moves to the favourites.
+function start() {
+  for (const [id, value] of Object.entries(kept.options)) if ($(id)) $(id)[$(id).type === "checkbox" ? "checked" : "value"] = value;
+  const link = new URLSearchParams(location.hash.slice(1)), shared = link.get("s");
+  if (shared) {
+    if (tally(kept.anagram).size && !(sameText(kept.original, shared) && sameText(kept.anagram, link.get("a") || "")) && !isSaved(kept.original, kept.anagram)) {
+      kept.saved.unshift({ source: kept.original.trim(), text: kept.anagram.trim(), note: "טיוטה קודמת" });
+      store();
+    }
+    history.replaceState(null, "", location.pathname + location.search);
+  }
+  original.value = (shared ?? kept.original).slice(0, 500);
+  current = anagram.value = keepAvailable(original.value, shared ? link.get("a") || "" : kept.anagram).kept;
+  renderSaved();
+  renderBanned();
+  render();
+}
+addEventListener("hashchange", start);
+addEventListener("resize", () => { grow(original); grow(anagram); });
+start();
 </script>
 </body>
 </html>

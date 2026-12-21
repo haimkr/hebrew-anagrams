@@ -73,11 +73,16 @@ function load(text) {
     const key = letterIndexes(word).sort((a, b) => a - b).map(i => ALPHABET[i]).join("");
     let id = ids.get(key);
     if (id === undefined) { id = groups.length; ids.set(key, id); groups.push([]); }
-    const entry = { word, kind, prefix: "", rank: level ? 0.7 + level * 0.3 : word.length >= 5 && RARE.test(word) ? 0 : 0.3 };
+    const entry = { word, kind, prefix: "", rank: level ? 0.1 + level * 0.4 : word.length >= 5 && RARE.test(word) ? 0 : 0.3 };
     groups[id].push(entry);
     all.push(entry);
   }
-  all.forEach((entry, i) => { entry.forms = steps[i].map(at => plain(all[at].word)); });
+  // Words in a row with the same base forms share one list, which saves memory.
+  let shared, from;
+  all.forEach((entry, i) => {
+    if (steps[i] !== from) { from = steps[i]; shared = from.map(at => plain(all[at].word)); }
+    entry.forms = shared;
+  });
   counts = new Uint8Array(groups.length * SIZE);
   masks = new Int32Array(groups.length);
   sizes = new Uint8Array(groups.length);
@@ -103,10 +108,11 @@ function fitting(have, shortest) {
 
 // Everything the letters can make, as sorted letters -> { have, mask, size, rank, entries }.
 // With `prefixes`, also words with everyday prefixes, ranked below the same word without one.
-function candidates(letters, shortest, avoid, prefixes, family) {
-  const start = tally(letters), skip = new Set(avoid), found = new Map();
-  const near = family ? familyOf(avoid) : () => false;
-  const hidden = (word, entry) => skip.has(word) || near(word, entry);
+// `banned` holds words the user never wants to see, with or without a prefix.
+function candidates(letters, shortest, avoid, prefixes, family, banned = []) {
+  const start = tally(letters), skip = new Set([...avoid, ...banned]), found = new Map();
+  const near = family ? familyOf(avoid) : () => false, never = new Set(banned);
+  const hidden = (word, entry) => skip.has(word) || never.has(plain(entry.word)) || near(word, entry);
   const put = (key, have, entries) => {
     let item = found.get(key);
     if (!item) found.set(key, item = { key, have, mask: maskOf(have), size: key.length, rank: 0, entries: [] });
@@ -140,38 +146,53 @@ function candidates(letters, shortest, avoid, prefixes, family) {
   return found;
 }
 
-// The words of the original sentence and their base forms, with everyday prefixes taken off.
+// A word's three root letters, guessed by taking off vowel letters, endings and beginnings (ממשלה, משלים: משל).
+// Empty when that doesn't leave exactly three letters. Hspell doesn't list roots.
+function rootOf(form) {
+  let root = form[0] + form.slice(1).replace(/[וי]/g, "");
+  while (root.length > 3 && /[התנמ]$/.test(root)) root = root.slice(0, -1);
+  while (root.length > 3 && /^[המתנאי]/.test(root)) root = root.slice(1);
+  return root.length === 3 ? root : "";
+}
+
+// The words of the original sentence and their base forms. Prefixes are taken off only words that aren't in the list,
+// so הממשלה gives ממשלה, but משה doesn't give שה.
 function sourceForms(words) {
   const found = new Set();
   for (const word of words) {
     found.add(word);
+    let whole = false;
     for (const prefix of ["", ...PREFIXES.map(p => p.prefix)]) {
-      if (!word.startsWith(prefix) || word.length - prefix.length < 2) continue;
+      if (whole || !word.startsWith(prefix) || word.length - prefix.length < 2) continue;
       const base = word.slice(prefix.length), id = ids.get([...base].sort().join(""));
       if (id === undefined) continue;
-      for (const entry of groups[id]) if (plain(entry.word) === base) entry.forms.forEach(form => found.add(form));
+      for (const entry of groups[id]) if (plain(entry.word) === base) {
+        entry.forms.forEach(form => found.add(form));
+        if (!prefix) whole = true;
+      }
     }
   }
   return [...found].filter(form => form.length >= 2);
 }
 
 // Whether a word comes from a word of the original sentence: it has the same base form, or it starts with one
-// (ראש: ראשון), or a longer word of the sentence starts with it (ממשלה: ממשל, כהנא: כהן).
+// (ראש: ראשון), or a longer word of the sentence starts with it (ממשלה: ממשל, כהנא: כהן), or it seems to share a root.
 function familyOf(words) {
-  const sources = sourceForms(words);
+  const sources = sourceForms(words), roots = new Set(sources.map(rootOf).filter(Boolean));
   const near = form => sources.some(source => form === source
-    || (source.length >= 3 && form.startsWith(source)) || ((form.length >= 4 || source.length === form.length + 1) && source.startsWith(form)));
+    || (source.length >= 3 && form.startsWith(source)) || ((form.length >= 4 || (form.length === 3 && source.length === 4)) && source.startsWith(form)));
+  const close = form => near(form) || roots.has(rootOf(form));
   return (word, entry) => {
     const base = entry?.base ?? entry;
-    return near(word) || (base && (near(plain(base.word)) || base.forms.some(near)));
+    return close(word) || (base && (close(plain(base.word)) || base.forms.some(close)));
   };
 }
 
 // Words that the letters can make, by length, longest first.
-function search({ letters, avoid, contains, limit, prefixes, family }) {
+function search({ letters, avoid, contains, limit, prefixes, family, banned }) {
   const part = plain(contains), byLength = new Map();
   let total = 0;
-  for (const { size, entries } of candidates(letters, 2, avoid, prefixes, family).values()) {
+  for (const { size, entries } of candidates(letters, 2, avoid, prefixes, family, banned).values()) {
     for (const entry of entries) {
       if (!plain(entry.word).includes(part)) continue;
       total++;
@@ -218,7 +239,7 @@ const agree = (a, b) => (!a.gender || !b.gender || (a.gender & b.gender) > 0)
 
 // How well the second role follows the first, from -4 (wrong) to 4 (a phrase).
 function follows(a, b) {
-  if (a.construct) return b.type === NOUN && !b.led && !b.and && !b.that ? (a.type === NOUN ? 4 : 3) : -4;
+  if (a.construct) return b.type === NOUN && !b.led && !b.and && !b.that ? (a.type === NOUN ? 2 : 1) : -4;
   if (b.and) return a.type === b.type ? 2 : 0;
   if (b.that) return b.type === VERB_FORM ? 2 : 0;
   if (b.led) {
@@ -283,12 +304,12 @@ function arrange(set) {
   }
   const order = [];
   for (let at = top.end; at; at = at.back) order.unshift({ item: set[at.slot], first: at.option.entry });
-  return { score: top.value - count + (count === 1 ? 9 : 0), order };
+  return { score: top.value - count * 2 + (count === 1 ? 9 : 0), order };
 }
 
 // Sets of up to `most` words that use every letter exactly once.
-function build({ letters, avoid, most, shortest, limit, prefixes, family, budget = 1500 }) {
-  const start = tally(letters), found = candidates(letters, shortest, avoid, prefixes, family);
+function build({ letters, avoid, most, shortest, limit, prefixes, family, banned, budget = 1500 }) {
+  const start = tally(letters), found = candidates(letters, shortest, avoid, prefixes, family, banned);
   const stop = Date.now() + budget;
   const all = [...found.values()].sort((a, b) => b.rank - a.rank || b.size - a.size);
   all.forEach((item, i) => { item.id = i; });
@@ -338,13 +359,13 @@ function build({ letters, avoid, most, shortest, limit, prefixes, family, budget
     (often < 3 ? first : later).push(order);
   }
   const sets = [...first, ...later].slice(0, limit)
-    .map(order => order.map(({ item, first }) => [first, ...item.entries.slice(0, 8).filter(e => e !== first)].map(e => e.word)));
+    .map(order => order.map(({ item, first }) => [first, ...item.entries.filter(e => e !== first)].map(e => e.word)));
   return { total: results.size, complete, sets };
 }
 
 // Raise the v= number here and in index.html when words.txt or worker.js changes, so browsers do not mix versions.
 const ready = typeof fetch === "function" && typeof importScripts === "function"
-  ? fetch("words.txt?v=5").then(r => { if (!r.ok) throw new Error(r.status); return r.text(); }).then(load)
+  ? fetch("words.txt?v=6").then(r => { if (!r.ok) throw new Error(r.status); return r.text(); }).then(load)
   : null;
 
 if (ready) onmessage = async ({ data }) => {
