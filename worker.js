@@ -365,7 +365,7 @@ function build({ letters, avoid, most, shortest, limit, prefixes, family, banned
 
 // Raise the v= number here and in index.html when words.txt or worker.js changes, so browsers do not mix versions.
 const ready = typeof fetch === "function" && typeof importScripts === "function"
-  ? fetch("words.txt?v=6").then(r => { if (!r.ok) throw new Error(r.status); return r.text(); }).then(load)
+  ? fetch("words.txt?v=7").then(r => { if (!r.ok) throw new Error(r.status); return r.text(); }).then(load)
   : null;
 
 if (ready) onmessage = async ({ data }) => {

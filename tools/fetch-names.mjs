@@ -10,6 +10,8 @@ for (const [name, id] of Object.entries(trades)) queries[name] = people(`?i wdt:
 
 // Politicians are too many for one query, so only heads of state and government.
 queries.leader = people("?c wdt:P31 wd:Q3624078. { ?c p:P35/ps:P35 ?i } UNION { ?c p:P6/ps:P6 ?i }", 40);
+// Everyone who was a member of the Knesset, however few articles they have.
+queries.knesset = people("?i wdt:P39 wd:Q4047513.", 0);
 
 const names = new Map(), waiting = Object.entries(queries);
 async function worker() {

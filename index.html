@@ -459,7 +459,7 @@ function suggest() {
   $("status").textContent = worker ? "מחפש…" : "טוען את רשימת המילים…";
   waiting = setTimeout(() => {
     if (!worker) {
-      try { worker = new Worker("worker.js?v=6"); } catch { return failed(); }
+      try { worker = new Worker("worker.js?v=7"); } catch { return failed(); }
       worker.onerror = failed;
       worker.onmessage = ({ data }) => {
         busy = false;

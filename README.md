@@ -23,7 +23,7 @@ https://haimkr.github.io/hebrew-anagrams/
 - `worker.js`: חיפוש המילים.
 - `words.txt`: רשימת המילים, שנוצרה עם `tools/build-words.mjs` מהרשימות של Crossword Solver ומנתוני הדקדוק ואותיות השימוש של Hspell 1.4.
 - `tools/fetch-words.mjs`: ספירת מילים מ-Google Books Ngrams, לקביעת השכיחות.
-- `tools/fetch-names.mjs`: שמות של אנשים מוכרים מ-Wikidata.
+- `tools/fetch-names.mjs`: שמות של אנשים מוכרים ושל חברי כנסת מ-Wikidata.
 
 ## רישיון וקרדיט
 

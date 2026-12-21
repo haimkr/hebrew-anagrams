@@ -86,15 +86,13 @@ const printed = new Map(readFileSync(counts, "utf8").trim().split("\n").map(line
 }));
 const known = [...new Set(read("hspell"))].filter(w => (w.match(/[א-ת]/g) || []).length >= 2), inHspell = new Set(known);
 
-// First names and surnames, when they are printed often enough to be recognised or belong to someone well known today.
+// First names and surnames. Rare ones stay too, because the word counts end in 2019 and miss people known since, but they rank low.
 const NAME = [8, 1 | 1 << 13].map(n => n.toString(36)).join(".");  // Takes no ה, and is a noun that is a name.
-const editions = new Map();  // Each name -> the most Wikipedia editions that someone with it has.
-for (const line of readFileSync(people, "utf8").trim().split("\n")) {
-  const [full, count] = line.split("\t");
-  for (const name of full.replace(/\(.*?\)/g, "").split(/[\s\-־]+/)) editions.set(name, Math.max(editions.get(name) || 0, Number(count)));
-}
-const names = [...editions.keys()].filter(name => /^[א-ת][א-ת']*$/.test(name) && name.replace(/'/g, "").length >= 3
-  && !inHspell.has(name) && (printed.get(name) >= 1000 || editions.get(name) >= 100));
+const names = [...new Set(readFileSync(people, "utf8").trim().split("\n")
+  .flatMap(line => line.split("\t")[0].replace(/\(.*?\)/g, "").split(/[\s\-־]+/)))]
+  .filter(name => /^[א-ת][א-ת']*$/.test(name) && name.replace(/'/g, "").length >= 3 && !inHspell.has(name));
+// Names the rules above miss: too short, or spelled another way in Wikidata.
+names.push(...["כץ", "אייזנקוט"].filter(name => !names.includes(name) && !inHspell.has(name)));
 const words = [...known, ...names].sort();
 
 const kindOf = wordKinds(), uses = new Map();
