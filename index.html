@@ -37,7 +37,9 @@ textarea::placeholder { color: #6b7280; opacity: 1; }
 .marks mark { background: #fde047; color: transparent; border-radius: 2px; }
 .row { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; justify-content: space-between; margin-top: 6px; }
 .check { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; cursor: pointer; }
-.choices { display: flex; flex-wrap: wrap; column-gap: 20px; }
+.settings { margin: 0 0 10px; }
+.settings .check { display: flex; min-height: 40px; }
+.settings select { min-height: 40px; padding: 4px 10px; border: 1px solid #6b7280; border-radius: 8px; background: #fff; color: inherit; font: inherit; }
 .check input { width: 20px; height: 20px; margin: 0; accent-color: #6b21a8; }
 .hint { font-size: .9rem; color: #4b5563; }
 .hint span { background: #fde047; padding: 0 4px; border-radius: 2px; color: #1f2937; }
@@ -69,7 +71,7 @@ button:disabled { background: #e5e7eb; color: #4b5563; cursor: not-allowed; }
 .modes button[aria-pressed=true] { background: #6b21a8; color: #fff; }
 .options { display: flex; flex-wrap: wrap; gap: 10px 20px; margin-bottom: 10px; }
 .options label { display: inline-flex; align-items: center; gap: 8px; }
-.options input, .options select { min-height: 44px; padding: 4px 10px; border: 1px solid #6b7280; border-radius: 8px; background: #fff; color: inherit; font: inherit; }
+.options input { min-height: 44px; padding: 4px 10px; border: 1px solid #6b7280; border-radius: 8px; background: #fff; color: inherit; font: inherit; }
 .options input { width: 9em; }
 [hidden] { display: none !important; }
 #status { margin: 0 0 10px; color: #4b5563; }
@@ -95,11 +97,12 @@ button:disabled { background: #e5e7eb; color: #4b5563; cursor: not-allowed; }
 #chips button[aria-pressed=true] { background: #1d4ed8; color: #fff; }
 #chipTools { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
 #chipTools button { padding: 6px 12px; }
-#bar {
-  position: sticky; bottom: 0; z-index: 2; margin: 18px -24px -24px; padding: 10px 24px 12px;
-  background: #fff; border-top: 2px solid #c4b5fd; border-radius: 0 0 16px 16px;
-}
-#barText { margin: 0 0 8px; overflow-wrap: anywhere; }
+#bar { margin: 18px -24px 0; padding: 6px 24px; background: #fff; border-top: 2px solid #c4b5fd; }
+.browsing #bar { position: sticky; bottom: 0; z-index: 2; }
+@media (pointer: coarse), (max-width: 600px) { .typing #bar { position: static; } }
+#barLine { display: flex; align-items: center; gap: 6px; }
+#barLine button { flex: none; min-width: 44px; padding: 4px; }
+#barText { flex: 1; margin: 0; line-height: 1.3; overflow-wrap: anywhere; }
 #barText b { font-size: 1.1rem; }
 #barText span { color: #6b21a8; }
 .buttons { display: flex; flex-wrap: wrap; gap: 8px; }
@@ -116,7 +119,7 @@ summary { min-height: 44px; padding: 9px 0; font-weight: 600; cursor: pointer; }
 footer a { color: #1d4ed8; }
 footer p { margin: 4px 0; }
 footer { max-width: 672px; margin: 14px auto 0; text-align: center; font-size: .9rem; color: #4b5563; }
-@media (max-width: 480px) { body { padding: 8px; } main { padding: 16px; } #bar { margin: 16px -16px -16px; padding: 8px 16px 10px; } .buttons button { padding: 8px 4px; font-size: .95rem; } .buttons { gap: 6px; } .line { gap: 4px; } .line .word { padding: 6px 8px; } .line .tools { gap: 3px; } .line .tools button { min-width: 40px; padding: 6px 2px; } h1 { font-size: 1.5rem; } }
+@media (max-width: 480px) { body { padding: 8px; } main { padding: 16px; } #bar { margin: 16px -16px 0; padding: 4px 16px; } .buttons button { padding: 8px 4px; font-size: .95rem; } .buttons { gap: 6px; } .line { gap: 4px; } .line .word { padding: 6px 8px; } .line .tools { gap: 3px; } .line .tools button { min-width: 40px; padding: 6px 2px; } h1 { font-size: 1.5rem; } }
 </style>
 </head>
 <body>
@@ -128,7 +131,7 @@ footer { max-width: 672px; margin: 14px auto 0; text-align: center; font-size: .
     <label for="original">המשפט המקורי</label>
     <div class="box">
       <div class="marks" id="marks" aria-hidden="true"></div>
-      <textarea id="original" rows="1" lang="he" spellcheck="true" placeholder="הזן כאן את המשפט המקורי" aria-describedby="hint"></textarea>
+      <textarea id="original" rows="1" lang="he" spellcheck="true" enterkeyhint="done" placeholder="הזן כאן את המשפט המקורי" aria-describedby="hint"></textarea>
     </div>
     <div class="row">
       <label class="check"><input type="checkbox" id="spell" checked> בדיקת איות</label>
@@ -138,7 +141,8 @@ footer { max-width: 672px; margin: 14px auto 0; text-align: center; font-size: .
 
   <div class="field">
     <label for="anagram">האנגרמה שלך</label>
-    <textarea id="anagram" rows="1" lang="he" spellcheck="false" autocomplete="off" placeholder="נסה ליצור אנגרמה כאן" aria-describedby="message" disabled></textarea>
+    <textarea id="anagram" rows="1" lang="he" spellcheck="false" autocomplete="off" enterkeyhint="done" placeholder="נסה ליצור אנגרמה כאן" aria-describedby="typed" disabled></textarea>
+    <p class="message" id="typed" role="status"></p>
     <div class="row">
       <label class="check"><input type="checkbox" id="swap" aria-describedby="swapHint"> מצב החלפת אותיות</label>
       <span class="hint" id="swapHint">אות שכבר נוצלה תעבור למקום שבו מקלידים אותה</span>
@@ -167,16 +171,16 @@ footer { max-width: 672px; margin: 14px auto 0; text-align: center; font-size: .
     <div class="options" id="searchOptions" hidden>
       <label>רק מילים שיש בהן <input id="contains" lang="he" autocomplete="off" placeholder="למשל: שר"></label>
     </div>
-    <div class="options" id="buildOptions" hidden>
-      <label>עד <select id="most"><option>2</option><option selected>3</option><option>4</option></select> מילים</label>
-      <label>לפחות <select id="shortest"><option selected>2</option><option>3</option><option>4</option></select> אותיות במילה</label>
-    </div>
-    <div class="choices" id="prefixOption" hidden>
+    <details class="settings" id="settings" hidden>
+      <summary>אפשרויות</summary>
       <label class="check"><input type="checkbox" id="prefixes" checked> כולל אותיות שימוש (ה, ו, ב, כ, ל, מ, ש)</label>
       <label class="check"><input type="checkbox" id="family" checked> בלי מילים ממשפחת המילים של המשפט</label>
+      <label class="check"><input type="checkbox" id="noNames"> בלי שמות של אנשים ומקומות</label>
       <label class="check"><input type="checkbox" id="hiding"> לחיצה על מילה מסתירה אותה מעכשיו</label>
-    </div>
+      <label class="check" id="buildOptions">לפחות <select id="shortest"><option selected>2</option><option>3</option><option>4</option></select> אותיות במילה</label>
+    </details>
     <p id="status" role="status" tabindex="-1"></p>
+    <button type="button" class="quiet" id="better" hidden>הצג הצעות טובות יותר</button>
     <div id="results"></div>
     <button type="button" class="quiet" id="more" hidden>הצג עוד</button>
   </section>
@@ -194,13 +198,15 @@ footer { max-width: 672px; margin: 14px auto 0; text-align: center; font-size: .
   <div id="bar" role="region" aria-label="האנגרמה עד עכשיו" hidden>
     <p class="message good" id="done" role="status" style="margin: 0 0 8px"></p>
     <p class="message" id="message" role="status" style="margin: 0 0 8px"></p>
-    <p id="barText"></p>
-    <div class="buttons">
-      <button type="button" class="quiet" id="undo" aria-label="מחק מילה אחרונה">↶ מחק</button>
-      <button type="button" class="quiet" id="save">☆ שמור</button>
+    <div id="barLine">
+      <p id="barText"></p>
+      <button type="button" class="quiet" id="undo" aria-label="מחק מילה אחרונה" title="מחק מילה אחרונה">↶</button>
+      <button type="button" class="quiet" id="save">☆</button>
+    </div>
+  </div>
+  <div class="buttons" id="actions" hidden>
       <button type="button" class="quiet" id="share" aria-label="שתף קישור לאנגרמה">שתף</button>
       <button type="button" id="copy" aria-label="העתק כהגדרה, עם מספר האותיות" title="האנגרמה עם מספר האותיות של המשפט, כמו בהגדרה">העתק</button>
-    </div>
   </div>
 </main>
 <footer>
@@ -285,10 +291,10 @@ function store() {
   try { localStorage.setItem(STORE, JSON.stringify(kept)); return true; } catch { return false; }
 }
 
-function say(text, good = false) {
+function say(text, good = false, place = "message") {
   clearTimeout(timer);
-  $("message").textContent = text;
-  $("message").className = "message " + (good ? "good" : "bad");
+  for (const id of ["message", "typed"]) $(id).textContent = id === place ? text : "";
+  $(place).className = "message " + (good ? "good" : "bad");
   if (text) timer = setTimeout(() => say(""), 4000);
 }
 
@@ -315,9 +321,11 @@ function render() {
   anagram.disabled = !hasLetters;
   const started = hasLetters && tally(current).size > 0;
   for (const id of ["copy", "undo", "save"]) $(id).disabled = !started;
-  $("bar").hidden = !hasLetters;
+  $("bar").hidden = $("actions").hidden = !hasLetters;
   $("barText").replaceChildren(make("b", "", current.trim() || "עוד לא נבחרו מילים"), document.createTextNode(left.length ? " · נותרו: " : ""), make("span", "", left.join(" ")));
-  $("save").textContent = isSaved(original.value, current) ? "★ נשמר" : "☆ שמור";
+  const saved = isSaved(original.value, current);
+  $("save").textContent = saved ? "★" : "☆";
+  $("save").title = $("save").ariaLabel = saved ? "הסר מהמועדפים" : "שמור במועדפים";
   renderChips();
   const done = hasLetters && !left.length ? "🎉 כל האותיות נוצלו! האנגרמה הושלמה!" : "";
   if ($("done").textContent !== done) $("done").textContent = done;
@@ -429,21 +437,36 @@ function renderBanned() {
 const PAGE = { search: 30, build: 10 };
 let mode = "", worker, request = 0, waiting, limit = 0, shownFor = "";
 let picked = false;  // A suggestion was just pressed, so its button is about to disappear.
-let busy = false, next;  // The worker gets one question at a time, and only the newest one waits.
+let pressing = false, better;  // A suggestion is being pressed, and fuller results that wait until it isn't.
 
-function send() {
-  if (busy || !next || !worker) return;
-  busy = true;
-  worker.postMessage(next);
-  next = undefined;
+// Loads the word list ahead of time, so the first suggestions come sooner.
+function wake() {
+  if (worker) return;
+  worker = new Worker("worker.js?v=8");
+  worker.onerror = failed;
+  worker.onmessage = ({ data }) => {
+    if (data.failed) return failed();
+    if (data.id !== request) return;
+    better = () => (data.mode === "build" ? showSets : showWords)(data);
+    improve();
+  };
+}
+
+// The first sets come quickly and better ones replace them, but never under a finger or while one is open.
+function improve() {
+  if (!better || pressing) return;
+  const using = $("results").contains(document.activeElement) || $("results").querySelector("[aria-expanded=true]");
+  if (using && !$("results").classList.contains("stale")) { $("better").hidden = false; return; }
+  better();
 }
 
 function suggest() {
   if (!mode) return;
   const letters = remaining(original.value, current).join("");
-  const options = mode === "search" ? { contains: $("contains").value } : { most: +$("most").value, shortest: +$("shortest").value };
+  const options = mode === "search" ? { contains: $("contains").value } : { shortest: +$("shortest").value };
   options.prefixes = $("prefixes").checked;
   options.family = $("family").checked;
+  options.names = !$("noNames").checked;
   options.banned = kept.banned.map(word => [...word].filter(isLetter).map(norm).join(""));
   const asked = JSON.stringify([mode, letters, original.value, options]);
   if (asked !== shownFor) limit = PAGE[mode];
@@ -452,32 +475,22 @@ function suggest() {
   suggest.limit = limit;
   clearTimeout(waiting);
   request++;  // An answer to an older question is ignored.
-  next = undefined;
+  better = undefined;
+  $("better").hidden = true;
   if (!letters) { show([], tally(original.value).size ? "כל האותיות כבר בשימוש." : "כתוב קודם משפט מקורי."); return; }
   // Until the answer comes, the old suggestions are greyed out, because they may not fit any more.
   $("results").classList.add("stale");
   $("status").textContent = worker ? "מחפש…" : "טוען את רשימת המילים…";
   waiting = setTimeout(() => {
-    if (!worker) {
-      try { worker = new Worker("worker.js?v=7"); } catch { return failed(); }
-      worker.onerror = failed;
-      worker.onmessage = ({ data }) => {
-        busy = false;
-        if (data.failed) return failed();
-        send();
-        if (data.id === request) (data.mode === "build" ? showSets : showWords)(data);
-      };
-    }
+    try { wake(); } catch { return failed(); }
     const avoid = original.value.split(/[\s\-־]+/).map(w => [...w].filter(isLetter).map(norm).join("")).filter(Boolean);
-    next = { id: request, mode, letters, avoid, limit, ...options };
-    send();
+    worker.postMessage({ id: request, mode, letters, avoid, limit, ...options });
   }, 150);
 }
 
 function failed() {
   worker?.terminate();
-  worker = next = undefined;
-  busy = false;
+  worker = undefined;
   shownFor = "";
   show([], "רשימת המילים לא נטענה. בדוק את החיבור לרשת ונסה שוב.");
 }
@@ -488,6 +501,8 @@ function show(nodes, status, more = false) {
   $("results").classList.remove("stale");
   $("status").textContent = status;
   $("more").hidden = !more;
+  better = undefined;
+  $("better").hidden = true;
   // The pressed button is gone, so put the reader at the top of the new suggestions.
   if (inside || picked) $("status").focus({ preventScroll: true });
   if (picked) $("helpTitle").scrollIntoView({ block: "start" });
@@ -561,13 +576,14 @@ function setLine(set) {
   return item;
 }
 
-function showSets({ total, complete, sets }) {
+function showSets({ total, complete, partial, sets }) {
   const list = make("ul", "sets");
   list.append(...sets.map(setLine));
-  const none = complete ? "לא נמצא צירוף שמנצל את כל האותיות. נסה יותר מילים, או בחר מילה בעצמך." : "לא נמצא צירוף בזמן הקצוב. בחר מילה אחת בעצמך, והכלי ישלים את השאר.";
+  const none = complete ? "לא נמצא צירוף שמנצל את כל האותיות. נסה לבחור מילה אחת בעצמך." : "לא נמצא צירוף בזמן הקצוב. בחר מילה אחת בעצמך, והכלי ישלים את השאר.";
   show(total ? [list] : [], total
     ? `${complete ? "" : "יותר מ-"}${total.toLocaleString("he")} צירופים. לחיצה על מילה מוסיפה רק אותה, + מוסיף את כל השורה, ⋯ מראה מילים אחרות מאותן אותיות.`
-    : none, total > sets.length);
+    : none, !partial && total > sets.length);
+  if (partial) $("status").textContent = "אלה ההצעות הראשונות, ומחפש עוד…";
 }
 
 function setAnagram(text) {
@@ -586,15 +602,17 @@ function add(words) {
 
 for (const button of document.querySelectorAll("[data-mode]")) button.addEventListener("click", () => {
   mode = button.dataset.mode;
+  document.body.classList.add("browsing");
+  if (isText(document.activeElement)) document.activeElement.blur();  // Some phones keep the keyboard open otherwise.
   for (const other of document.querySelectorAll("[data-mode]")) other.setAttribute("aria-pressed", other === button);
   $("searchOptions").hidden = mode !== "search";
   $("buildOptions").hidden = mode !== "build";
-  $("prefixOption").hidden = false;
+  $("settings").hidden = false;
   show([], "מחפש…");
   shownFor = "";  // Choosing the same mode again must search again.
   suggest();
 });
-for (const id of ["contains", "most", "shortest", "prefixes", "family"]) $(id).addEventListener("input", () => {
+for (const id of ["contains", "shortest", "prefixes", "family", "noNames"]) $(id).addEventListener("input", () => {
   if (id !== "contains") { kept.options[id] = $(id).type === "checkbox" ? $(id).checked : $(id).value; store(); }
   suggest();
 });
@@ -613,9 +631,21 @@ $("share").addEventListener("click", async () => {
   copyText(url, "✓ הקישור הועתק");
 });
 $("more").addEventListener("click", () => { limit += PAGE[mode] * 3; suggest(); });
+$("better").addEventListener("click", () => { picked = true; better?.(); });
+$("results").addEventListener("pointerdown", e => { pressing = !!e.target.closest("button"); });
+for (const type of ["pointerup", "pointercancel"]) addEventListener(type, () => { if (pressing) setTimeout(() => { pressing = false; improve(); }, 50); });
 $("undo").addEventListener("click", () => setAnagram(current.trimEnd().replace(/\S+$/, "").trimEnd()));
 
+// While a text box is in use on a phone, the keyboard takes half the screen, so the bar gives up its place.
+const isText = node => !!node?.matches("textarea, input:not([type=checkbox])");
+addEventListener("focusin", e => document.body.classList.toggle("typing", isText(e.target)));
+addEventListener("focusout", () => document.body.classList.remove("typing"));
+for (const box of [original, anagram]) box.addEventListener("keydown", e => {
+  if (e.key === "Enter" && !e.isComposing && matchMedia("(pointer: coarse)").matches) { e.preventDefault(); box.blur(); }
+});
+
 original.addEventListener("input", () => {
+  try { wake(); } catch { /* Choosing a mode tries again, and says so if it fails. */ }
   // Fixing a typo in the sentence keeps the anagram, minus letters the sentence no longer has.
   current = anagram.value = keepAvailable(original.value, current).kept;
   say("");
@@ -630,7 +660,7 @@ anagram.addEventListener("input", () => {
     anagram.setSelectionRange(edit.caret, edit.caret);
   }
   const missing = edit.missing;
-  say(missing.length > 1 ? `האותיות האלה לא זמינות: ${missing.join(", ")}` : missing.length ? `האות "${missing[0]}" לא זמינה` : "");
+  say(missing.length > 1 ? `האותיות האלה לא זמינות: ${missing.join(", ")}` : missing.length ? `האות "${missing[0]}" לא זמינה` : "", false, "typed");
   render();
 });
 

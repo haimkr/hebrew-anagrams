@@ -73,14 +73,14 @@ function load(text) {
     const key = letterIndexes(word).sort((a, b) => a - b).map(i => ALPHABET[i]).join("");
     let id = ids.get(key);
     if (id === undefined) { id = groups.length; ids.set(key, id); groups.push([]); }
-    const entry = { word, kind, prefix: "", rank: level ? 0.1 + level * 0.4 : word.length >= 5 && RARE.test(word) ? 0 : 0.3 };
+    const entry = { word, plain: plain(word), kind, prefix: "", rank: level ? 0.1 + level * 0.4 : word.length >= 5 && RARE.test(word) ? 0 : 0.3 };
     groups[id].push(entry);
     all.push(entry);
   }
   // Words in a row with the same base forms share one list, which saves memory.
   let shared, from;
   all.forEach((entry, i) => {
-    if (steps[i] !== from) { from = steps[i]; shared = from.map(at => plain(all[at].word)); }
+    if (steps[i] !== from) { from = steps[i]; shared = from.map(at => all[at].plain); }
     entry.forms = shared;
   });
   counts = new Uint8Array(groups.length * SIZE);
@@ -108,34 +108,41 @@ function fitting(have, shortest) {
 
 // Everything the letters can make, as sorted letters -> { have, mask, size, rank, entries }.
 // With `prefixes`, also words with everyday prefixes, ranked below the same word without one.
+// `names` false leaves out words that are only names of people or places.
 // `banned` holds words the user never wants to see, with or without a prefix.
-function candidates(letters, shortest, avoid, prefixes, family, banned = []) {
+function candidates(letters, shortest, avoid, prefixes, family, names = true, banned = []) {
   const start = tally(letters), skip = new Set([...avoid, ...banned]), found = new Map();
   const near = family ? familyOf(avoid) : () => false, never = new Set(banned);
-  const hidden = (word, entry) => skip.has(word) || never.has(plain(entry.word)) || near(word, entry);
+  const hidden = (word, entry) => (!names && entry.kind.uses.length > 0 && entry.kind.uses.every(use => use.name)) || skip.has(word) || never.has(entry.plain) || near(word, entry);
   const put = (key, have, entries) => {
     let item = found.get(key);
     if (!item) found.set(key, item = { key, have, mask: maskOf(have), size: key.length, rank: 0, entries: [] });
     for (const entry of entries) if (!item.entries.some(e => e.word === entry.word)) item.entries.push(entry);
   };
   for (const id of fitting(start, shortest)) {
-    const entries = groups[id].filter(e => !hidden(plain(e.word), e));
+    const entries = groups[id].filter(e => !hidden(e.plain, e));
     const have = counts.subarray(id * SIZE, (id + 1) * SIZE);
     if (entries.length) put(keyOf(have), have, entries);
   }
   if (prefixes) for (const { prefix, rule, have: extra } of PREFIXES) {
+    const plainPrefix = plain(prefix);
     if (extra.some((n, i) => n > start[i])) continue;
     const left = start.map((n, i) => n - extra[i]);
     for (const id of fitting(left, 2)) {
+      let plainKey, plainHave;  // The same for every word of the group, unless a vav is doubled.
       for (const entry of groups[id]) {
         const { word, kind, rank } = entry;
         if (!rank || !(kind.rule & rule)) continue;
         // A single vav at the start of a word is doubled after a prefix: ורד, הוורד.
         const doubled = word[0] === "ו" && word[1] !== "ו" && !prefix.endsWith("ו");
         const full = prefix + (doubled ? "ו" : "") + word;
-        const have = tally(full);
-        if (full.length < shortest || hidden(plain(full), entry) || (doubled && have.some((n, i) => n > start[i]))) continue;
-        put(keyOf(have), have, [{ word: full, kind, prefix, base: entry, rank: rank * 0.7 }]);
+        const whole = plainPrefix + (doubled ? "ו" : "") + entry.plain;
+        if (full.length < shortest || hidden(whole, entry)) continue;
+        const have = doubled || !plainHave ? tally(full) : plainHave;
+        if (doubled && have.some((n, i) => n > start[i])) continue;
+        const key = doubled || !plainKey ? keyOf(have) : plainKey;
+        if (!doubled) { plainKey = key; plainHave = have; }
+        put(key, have, [{ word: full, plain: whole, kind, prefix, rank: rank * 0.7 }]);
       }
     }
   }
@@ -166,7 +173,7 @@ function sourceForms(words) {
       if (whole || !word.startsWith(prefix) || word.length - prefix.length < 2) continue;
       const base = word.slice(prefix.length), id = ids.get([...base].sort().join(""));
       if (id === undefined) continue;
-      for (const entry of groups[id]) if (plain(entry.word) === base) {
+      for (const entry of groups[id]) if (entry.plain === base) {
         entry.forms.forEach(form => found.add(form));
         if (!prefix) whole = true;
       }
@@ -182,19 +189,21 @@ function familyOf(words) {
   const near = form => sources.some(source => form === source
     || (source.length >= 3 && form.startsWith(source)) || ((form.length >= 4 || (form.length === 3 && source.length === 4)) && source.startsWith(form)));
   const close = form => near(form) || roots.has(rootOf(form));
+  const known = new Map();  // Words of the list already checked, since each comes back with many prefixes.
   return (word, entry) => {
-    const base = entry?.base ?? entry;
-    return close(word) || (base && (close(plain(base.word)) || base.forms.some(close)));
+    let related = known.get(entry);
+    if (related === undefined) known.set(entry, related = close(entry.plain) || entry.forms.some(close));
+    return related || (word !== entry.plain && close(word));
   };
 }
 
 // Words that the letters can make, by length, longest first.
-function search({ letters, avoid, contains, limit, prefixes, family, banned }) {
+function search({ letters, avoid, contains, limit, prefixes, family, names, banned }) {
   const part = plain(contains), byLength = new Map();
   let total = 0;
-  for (const { size, entries } of candidates(letters, 2, avoid, prefixes, family, banned).values()) {
+  for (const { size, entries } of candidates(letters, 2, avoid, prefixes, family, names, banned).values()) {
     for (const entry of entries) {
-      if (!plain(entry.word).includes(part)) continue;
+      if (!entry.plain.includes(part)) continue;
       total++;
       if (!byLength.has(size)) byLength.set(size, []);
       byLength.get(size).push(entry);
@@ -307,17 +316,35 @@ function arrange(set) {
   return { score: top.value - count * 2 + (count === 1 ? 9 : 0), order };
 }
 
-// Sets of up to `most` words that use every letter exactly once.
-function build({ letters, avoid, most, shortest, limit, prefixes, family, banned, budget = 1500 }) {
-  const start = tally(letters), found = candidates(letters, shortest, avoid, prefixes, family, banned);
-  const stop = Date.now() + budget;
+// Puts sets in order of how natural they are. Words that keep coming back go further down.
+function best(arranged, limit) {
+  const seen = new Map(), first = [], later = [];
+  for (const { set, order } of [...arranged].sort((a, b) => b.score - a.score)) {
+    const often = Math.max(...set.map(item => seen.get(item) || 0));
+    for (const item of set) seen.set(item, (seen.get(item) || 0) + 1);
+    (often < 3 ? first : later).push(order);
+  }
+  return [...first, ...later].slice(0, limit)
+    .map(order => order.map(({ item, first }) => [first, ...item.entries.filter(e => e !== first)].map(e => e.word)));
+}
+
+const common = set => set.reduce((sum, item) => sum + wordScore(item.rank, item.size), 0) / set.length - set.length;
+const commonFirst = sets => [...sets].map(set => ({ set, score: common(set) })).sort((a, b) => b.score - a.score).map(s => s.set);
+
+// Sets of words that use every letter exactly once. Looks for short sets first, and goes on to more words while
+// there is time and not many were found.
+const MOST = 7;  // arrange() has room for 7 words.
+// Stops every now and then with `yield`, so a newer question can take over, and once gives the best sets found so far.
+function* build({ letters, avoid, shortest, limit, prefixes, family, names, banned, budget = 1500 }) {
+  const start = tally(letters), found = candidates(letters, shortest, avoid, prefixes, family, names, banned);
+  const end = Date.now() + budget;
   const all = [...found.values()].sort((a, b) => b.rank - a.rank || b.size - a.size);
   all.forEach((item, i) => { item.id = i; });
   // Each step covers the letter that the fewest words have, so dead ends show up early.
   const having = Array.from({ length: SIZE }, (_, i) => all.filter(item => item.have[i]));
   const order = [...Array(SIZE).keys()].filter(i => start[i]).sort((a, b) => having[a].length - having[b].length);
   const results = new Map();
-  let complete = true, share = 0;
+  let most = 1, stop = end, complete = true, share = 0, early = Date.now() + 250, rest = Date.now() + 50;
 
   function step(have, left, chosen) {
     const last = found.get(keyOf(have));
@@ -330,49 +357,79 @@ function build({ letters, avoid, most, shortest, limit, prefixes, family, banned
     const letter = order.find(i => have[i]), mask = maskOf(have);
     if (letter === undefined) return;
     for (const item of having[letter]) {
-      if (Date.now() > stop) { complete = false; return; }
       // With one first word giving hundreds of results, move on, so the list stays varied.
-      if (chosen.length === 0) share = 0;
-      else if (share >= 60) { complete = false; return; }
-      if (left - item.size < shortest || item.mask & ~mask || item.have.some((n, i) => n > have[i])) continue;
-      step(have.map((n, i) => n - item.have[i]), left - item.size, [...chosen, item]);
+      if (Date.now() > stop || share >= 60) { complete = false; return; }
+      add(have, left, chosen, item, mask);
     }
   }
-  const total = start.reduce((a, b) => a + b, 0);
-  if (total) step(start, total, []);
+  function add(have, left, chosen, item, mask) {
+    if (left - item.size < shortest || item.mask & ~mask || item.have.some((n, i) => n > have[i])) return;
+    step(have.map((n, i) => n - item.have[i]), left - item.size, [...chosen, item]);
+  }
+  // The first look: a few of the most common sets, checked for grammar.
+  function glance() {
+    early = Infinity;
+    const until = Date.now() + 150, arranged = [];
+    for (const set of commonFirst(results.values())) {
+      if (arranged.length >= 300 || Date.now() > until) break;
+      arranged.push({ set, ...arrange(set) });
+    }
+    return { total: results.size, complete: false, partial: true, sets: best(arranged, limit) };
+  }
+
+  const total = start.reduce((a, b) => a + b, 0), whole = found.get(keyOf(start));
+  if (whole) results.set(String(whole.id), [whole]);
+  const longest = Math.min(MOST, Math.floor(total / shortest));
+  // Long sentences need more words, or only very long and odd words would do.
+  while (most < longest && (results.size < 3000 || most < Math.ceil(total / 5)) && Date.now() < end) {
+    most++;
+    complete = true;
+    stop = most === longest ? end : Date.now() + (end - Date.now()) * 0.6;  // Leaves time for longer sets.
+    for (const item of having[order[0]]) {
+      if (Date.now() > stop) { complete = false; break; }
+      share = 0;
+      add(start, total, [], item, maskOf(start));
+      if (Date.now() > early && results.size) yield glance();
+      if (Date.now() > rest) { yield; rest = Date.now() + 50; }
+    }
+  }
+  if (most < longest) complete = false;
 
   // Grammar takes longer, so it is checked from the most common words down, for as long as there is time.
-  const enough = Date.now() + 700;
-  const score = set => set.reduce((sum, item) => sum + wordScore(item.rank, item.size), 0) / set.length - set.length;
-  const sorted = [...results.values()].map(set => ({ set, score: score(set) })).sort((a, b) => b.score - a.score);
-  const arranged = [];
-  for (const { set } of sorted) {
+  const enough = Date.now() + 700, arranged = [];
+  for (const set of commonFirst(results.values())) {
     if (arranged.length >= 6000 || (arranged.length >= 300 && Date.now() > enough)) break;
     arranged.push({ set, ...arrange(set) });
+    if (Date.now() > early && arranged.length >= 100) { early = Infinity; yield { total: results.size, complete, partial: true, sets: best(arranged, limit) }; }
+    if (Date.now() > rest) { yield; rest = Date.now() + 50; }
   }
-  arranged.sort((a, b) => b.score - a.score);
-  // Words that keep coming back go further down.
-  const seen = new Map(), first = [], later = [];
-  for (const { set, order } of arranged) {
-    const often = Math.max(...set.map(item => seen.get(item) || 0));
-    for (const item of set) seen.set(item, (seen.get(item) || 0) + 1);
-    (often < 3 ? first : later).push(order);
-  }
-  const sets = [...first, ...later].slice(0, limit)
-    .map(order => order.map(({ item, first }) => [first, ...item.entries.filter(e => e !== first)].map(e => e.word)));
-  return { total: results.size, complete, sets };
+  return { total: results.size, complete, sets: best(arranged, limit) };
 }
 
 // Raise the v= number here and in index.html when words.txt or worker.js changes, so browsers do not mix versions.
 const ready = typeof fetch === "function" && typeof importScripts === "function"
-  ? fetch("words.txt?v=7").then(r => { if (!r.ok) throw new Error(r.status); return r.text(); }).then(load)
+  ? fetch("words.txt?v=8").then(r => { if (!r.ok) throw new Error(r.status); return r.text(); }).then(load)
   : null;
 
+// Only the newest question is answered. An older one is dropped at its next pause.
+let newest;
+const pause = () => new Promise(go => setTimeout(go));
 if (ready) onmessage = async ({ data }) => {
+  const { id, mode } = data;
+  newest = id;
   try {
     await ready;
-    postMessage({ id: data.id, mode: data.mode, ...(data.mode === "build" ? build(data) : search(data)) });
+    await pause();
+    if (!mode || id !== newest) return;
+    if (mode === "search") return postMessage({ id, mode, ...search(data) });
+    for (const work = build(data); ;) {
+      const { value, done } = work.next();
+      if (value) postMessage({ id, mode, ...value });
+      if (done) return;
+      await pause();
+      if (id !== newest) return;
+    }
   } catch {
-    postMessage({ id: data.id, failed: true });
+    postMessage({ id, failed: true });
   }
 };
