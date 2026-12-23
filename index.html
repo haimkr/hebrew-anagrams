@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>מחולל אנגרמות בעברית</title>
 <meta name="description" content="כלי לבניית אנגרמות בעברית: כותבים משפט, מסדרים מחדש את האותיות, ומקבלים הצעות למילים ולצירופים שלמים.">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; connect-src 'self'; worker-src 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; connect-src 'self' https://wikimedia.org https://he.wikipedia.org; worker-src 'self'">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%236b21a8'/%3E%3Ctext x='16' y='23' font-size='20' font-family='Arial' font-weight='bold' text-anchor='middle' fill='white'%3Eא%3C/text%3E%3C/svg%3E">
 <style>
 * { box-sizing: border-box; }
@@ -54,6 +54,13 @@ button:disabled { background: #e5e7eb; color: #4b5563; cursor: not-allowed; }
 .message:empty { display: none; }
 .message.bad { background: #fee2e2; border-color: #b91c1c; color: #991b1b; }
 .message.good { background: #dcfce7; border-color: #15803d; color: #14532d; }
+.lucky { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 8px; }
+.lucky select { min-height: 44px; padding: 4px 10px; border: 1px solid #6b7280; border-radius: 8px; background: #fff; color: inherit; font: inherit; }
+.lucky button { padding: 8px 14px; }
+#surprise { background: #6b21a8; }
+#surprise:hover { background: #581c87; }
+#from { margin: 6px 0 0; font-size: .9rem; color: #4b5563; }
+#from a { color: #1d4ed8; }
 .left { padding: 14px; border-radius: 8px; background: linear-gradient(to left, #f3e8ff, #dbeafe); }
 #letters {
   min-height: 52px; margin: 0; padding: 10px; border-radius: 8px; background: #fff; color: #6b21a8;
@@ -133,6 +140,12 @@ footer { max-width: 672px; margin: 14px auto 0; text-align: center; font-size: .
       <div class="marks" id="marks" aria-hidden="true"></div>
       <textarea id="original" rows="1" lang="he" spellcheck="true" enterkeyhint="done" placeholder="הזן כאן את המשפט המקורי" aria-describedby="hint"></textarea>
     </div>
+    <div class="lucky">
+      <button type="button" id="surprise">הפתע אותי</button>
+      <select id="kind" aria-label="איזה ביטוי להציע"><option value="all" selected>הכול</option><option value="phrases">ביטויים</option><option value="names">שמות</option></select>
+      <button type="button" class="quiet" id="back" hidden>חזור לקודם</button>
+    </div>
+    <p id="from" role="status" hidden></p>
     <div class="row">
       <label class="check"><input type="checkbox" id="spell" checked> בדיקת איות</label>
       <span class="hint" id="hint"><span>צהוב</span> = אות שכבר בשימוש</span>
@@ -210,11 +223,12 @@ footer { max-width: 672px; margin: 14px auto 0; text-align: center; font-size: .
   </div>
 </main>
 <footer>
-  <p>הכול רץ בדפדפן שלך, ומה שכותבים לא נשלח לשום מקום. הטיוטה, המועדפים והמילים שהסתרת נשמרים רק בדפדפן הזה.</p>
+  <p>הכול רץ בדפדפן שלך, ומה שכותבים לא נשלח לשום מקום. "הפתע אותי" מביא מוויקיפדיה את רשימת הערכים הנצפים, בלי לשלוח מה שכתבת. הטיוטה, המועדפים והמילים שהסתרת נשמרים רק בדפדפן הזה.</p>
   <p>רשימת המילים: <a href="http://hspell.ivrix.org.il/">Hspell</a> © 2000–2017 Nadav Har'El ו-Dan Kenigsberg, ברישיון <a href="LICENSE">AGPL-3.0</a>, דרך <a href="https://github.com/Dvd848/Crossword-Solver">Crossword Solver</a>.
   שמות של אנשים מוכרים: <a href="https://www.wikidata.org/">Wikidata</a>, ברישיון <a href="https://creativecommons.org/publicdomain/zero/1.0/deed.he">CC0</a>.
   סימון מילים נפוצות: <a href="tools/LICENSE-hebrew-wordnet.txt">Hebrew WordNet</a> © 2007 Noam Ordan ו-Shuly Wintner,
   ו-<a href="http://storage.googleapis.com/books/ngrams/books/datasetsv3.html">Google Books Ngrams</a> ברישיון <a href="https://creativecommons.org/licenses/by/3.0/">CC BY 3.0</a>, בעיבוד שלנו.</p>
+  <p>"הפתע אותי": ניבים וביטויים מ<a href="https://he.wiktionary.org/">ויקימילון</a>, ברישיון <a href="https://creativecommons.org/licenses/by-sa/4.0/deed.he">CC BY-SA 4.0</a>, וערכים נצפים מ<a href="https://he.wikipedia.org/">ויקיפדיה</a>.</p>
   <p><a href="https://github.com/haimkr/hebrew-anagrams">קוד המקור</a>, ברישיון AGPL-3.0.</p>
 </footer>
 
@@ -331,6 +345,7 @@ function render() {
   if ($("done").textContent !== done) $("done").textContent = done;
   grow(original);
   grow(anagram);
+  if (original.value !== source) showFrom();
   if (kept.original !== original.value || kept.anagram !== current) {
     kept.original = original.value;
     kept.anagram = current;
@@ -663,6 +678,118 @@ anagram.addEventListener("input", () => {
   say(missing.length > 1 ? `האותיות האלה לא זמינות: ${missing.join(", ")}` : missing.length ? `האות "${missing[0]}" לא זמינה` : "", false, "typed");
   render();
 });
+
+// The surprise button: an idiom from phrases.txt, or a name or phrase from the pages most read lately in Hebrew Wikipedia.
+const HARSH = /שואה|נאצי|היטלר|רצח|טבח|אונס|פיגוע|התאבד|פורנו|יחסי מין/;
+const PERSON = /שנולדו ב|שנפטרו ב|ילידי|אישים|^(שחקני|שחקניות|זמרים|זמרות|פוליטיקאי|עיתונאי|דוגמני)/;
+const pools = { idioms: [], names: [], phrases: [] };  // Each item is { text, page }. Pages come from Wikipedia, idioms from Wiktionary.
+let titles = [], idiomsLoading, newsLoading;
+
+function shuffle(list) {
+  for (let i = list.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [list[i], list[j]] = [list[j], list[i]];
+  }
+  return list;
+}
+async function get(url) {
+  const response = await fetch(url, { signal: AbortSignal.timeout(8000) });
+  if (!response.ok) throw new Error(response.status);
+  return response;
+}
+const nameOf = title => title.replace(/ \(.*\)$/, "");
+function fits(title) {
+  const text = nameOf(title), letters = [...text].filter(isLetter).length, words = text.split(/[ ־-]+/).length;
+  return /^[א-ת '"׳״־-]+$/.test(text) && words >= 2 && words <= 4 && letters >= 7 && letters <= 16 && text !== "עמוד ראשי" && !HARSH.test(text);
+}
+
+function loadIdioms() {
+  return idiomsLoading ||= get("phrases.txt?v=1").then(r => r.text())
+    .then(text => { pools.idioms = shuffle(text.split("\n").filter(Boolean)).map(text => ({ text, idiom: true })); })
+    .finally(() => { idiomsLoading = undefined; });
+}
+// Takes 20 more pages of a recent day, and tells people from the rest by the categories of each page.
+function loadNews() {
+  return newsLoading ||= (async () => {
+    if (!titles.length) {
+      const day = new Date(Date.now() - (2 + Math.floor(Math.random() * 7)) * 864e5).toISOString().slice(0, 10).replaceAll("-", "/");
+      const data = await (await get("https://wikimedia.org/api/rest_v1/metrics/pageviews/top/he.wikipedia/all-access/" + day)).json();
+      titles = shuffle(data.items[0].articles.map(a => a.article.replaceAll("_", " ")).filter(fits));
+    }
+    const query = new URLSearchParams({ origin: "*", format: "json", formatversion: 2, action: "query", prop: "categories", clshow: "!hidden", cllimit: 500, redirects: 1, titles: titles.splice(0, 20).join("|") });
+    const { query: { pages = [] } = {} } = await (await get("https://he.wikipedia.org/w/api.php?" + query)).json();
+    for (const { title, categories } of pages) {
+      if (!categories || !fits(title)) continue;
+      const person = categories.some(c => PERSON.test(c.title.replace(/^[^:]*:/, "")));
+      pools[person ? "names" : "phrases"].push({ text: nameOf(title), page: title });
+    }
+  })().finally(() => { newsLoading = undefined; });
+}
+
+async function draw(kind) {
+  const names = kind === "names" || (kind === "all" && Math.random() < 0.5);
+  if (names) {
+    for (let tries = 0; !pools.names.length && tries < 3; tries++) await loadNews().catch(() => { tries = 3; });
+    if (pools.names.length || kind === "names") return pools.names.pop();
+  }
+  if (pools.phrases.length && Math.random() < 0.3) return pools.phrases.pop();
+  if (!pools.idioms.length) await loadIdioms().catch(() => {});
+  return pools.idioms.pop() || pools.phrases.pop();
+}
+
+let previous = [], source = "";  // Earlier sentences, for going back, and the sentence that #from describes.
+function showFrom(item) {
+  source = item ? item.text : "";
+  $("from").hidden = !item;
+  if (!item) return;
+  const site = item.idiom ? "https://he.wiktionary.org/wiki/" : "https://he.wikipedia.org/wiki/";
+  $("from").replaceChildren(item.idiom ? "ניב או ביטוי. " : "מהנצפים בוויקיפדיה. ",
+    make("a", "", item.idiom ? "מה זה אומר?" : "מי או מה זה?", { href: site + encodeURIComponent((item.page || item.text).replaceAll(" ", "_")), target: "_blank", rel: "noopener noreferrer" }));
+}
+function keepDraft() {
+  if (!tally(current).size || isSaved(original.value, current)) return;
+  kept.saved.unshift({ source: original.value.trim(), text: current.trim(), note: "טיוטה קודמת" });
+  store();
+  renderSaved();
+}
+$("surprise").addEventListener("click", async () => {
+  const button = $("surprise");
+  if (button.ariaBusy === "true") return;
+  button.ariaBusy = "true";
+  try { wake(); } catch { /* Choosing a mode tries again. */ }
+  const slow = setTimeout(() => { button.textContent = "מחפש…"; }, 300);
+  const before = original.value;
+  const item = await draw($("kind").value);
+  clearTimeout(slow);
+  button.textContent = "הפתע אותי";
+  button.ariaBusy = "false";
+  if (original.value !== before) return;  // Something was typed while waiting.
+  if (!item) {
+    $("from").hidden = false;
+    $("from").textContent = "לא הצלחתי להביא ביטוי. בדוק את החיבור לרשת ונסה שוב.";
+    return;
+  }
+  if (before.trim()) previous.push({ text: before, anagram: current, item: source === before ? shownItem : undefined });
+  keepDraft();
+  put(item.text, "", item);
+  if (pools.names.length < 3) loadNews().catch(() => {});  // So the next press doesn't wait.
+});
+let shownItem;
+function put(text, letters, item) {
+  original.value = text;
+  chosen = -1;
+  shownItem = item;
+  showFrom(item);
+  $("back").hidden = !previous.length;
+  setAnagram(letters);
+}
+$("back").addEventListener("click", () => {
+  const last = previous.pop();
+  keepDraft();
+  put(last.text, last.anagram, last.item);
+  if (!previous.length) $("surprise").focus();
+});
+$("kind").addEventListener("change", () => { kept.options.kind = $("kind").value; store(); });
 
 $("spell").addEventListener("change", e => { original.spellcheck = e.target.checked; });
 
