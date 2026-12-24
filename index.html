@@ -57,8 +57,8 @@ button:disabled { background: #e5e7eb; color: #4b5563; cursor: not-allowed; }
 .lucky { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 8px; }
 .lucky select { min-height: 44px; padding: 4px 10px; border: 1px solid #6b7280; border-radius: 8px; background: #fff; color: inherit; font: inherit; }
 .lucky button { padding: 8px 14px; }
-#surprise { background: #6b21a8; }
-#surprise:hover { background: #581c87; }
+#idea { background: #6b21a8; }
+#idea:hover { background: #581c87; }
 #from { margin: 6px 0 0; font-size: .9rem; color: #4b5563; }
 #from a { color: #1d4ed8; }
 .left { padding: 14px; border-radius: 8px; background: linear-gradient(to left, #f3e8ff, #dbeafe); }
@@ -141,9 +141,9 @@ footer { max-width: 672px; margin: 14px auto 0; text-align: center; font-size: .
       <textarea id="original" rows="1" lang="he" spellcheck="true" enterkeyhint="done" placeholder="הזן כאן את המשפט המקורי" aria-describedby="hint"></textarea>
     </div>
     <div class="lucky">
-      <button type="button" id="surprise">הפתע אותי</button>
+      <button type="button" id="idea">רעיון להגדרה</button>
       <select id="kind" aria-label="איזה ביטוי להציע"><option value="all" selected>הכול</option><option value="phrases">ביטויים</option><option value="names">שמות</option></select>
-      <button type="button" class="quiet" id="back" hidden>חזור לקודם</button>
+      <button type="button" class="quiet" id="back" hidden aria-label="חזור לביטוי הקודם">הקודם</button>
     </div>
     <p id="from" role="status" hidden></p>
     <div class="row">
@@ -223,12 +223,12 @@ footer { max-width: 672px; margin: 14px auto 0; text-align: center; font-size: .
   </div>
 </main>
 <footer>
-  <p>הכול רץ בדפדפן שלך, ומה שכותבים לא נשלח לשום מקום. "הפתע אותי" מביא מוויקיפדיה את רשימת הערכים הנצפים, בלי לשלוח מה שכתבת. הטיוטה, המועדפים והמילים שהסתרת נשמרים רק בדפדפן הזה.</p>
+  <p>הכול רץ בדפדפן שלך, ומה שכותבים לא נשלח לשום מקום. "רעיון להגדרה" מביא מוויקיפדיה את רשימת הערכים הנצפים, בלי לשלוח מה שכתבת. הטיוטה, המועדפים והמילים שהסתרת נשמרים רק בדפדפן הזה.</p>
   <p>רשימת המילים: <a href="http://hspell.ivrix.org.il/">Hspell</a> © 2000–2017 Nadav Har'El ו-Dan Kenigsberg, ברישיון <a href="LICENSE">AGPL-3.0</a>, דרך <a href="https://github.com/Dvd848/Crossword-Solver">Crossword Solver</a>.
   שמות של אנשים מוכרים: <a href="https://www.wikidata.org/">Wikidata</a>, ברישיון <a href="https://creativecommons.org/publicdomain/zero/1.0/deed.he">CC0</a>.
   סימון מילים נפוצות: <a href="tools/LICENSE-hebrew-wordnet.txt">Hebrew WordNet</a> © 2007 Noam Ordan ו-Shuly Wintner,
   ו-<a href="http://storage.googleapis.com/books/ngrams/books/datasetsv3.html">Google Books Ngrams</a> ברישיון <a href="https://creativecommons.org/licenses/by/3.0/">CC BY 3.0</a>, בעיבוד שלנו.</p>
-  <p>"הפתע אותי": ניבים וביטויים מ<a href="https://he.wiktionary.org/">ויקימילון</a>, ברישיון <a href="https://creativecommons.org/licenses/by-sa/4.0/deed.he">CC BY-SA 4.0</a>, וערכים נצפים מ<a href="https://he.wikipedia.org/">ויקיפדיה</a>.</p>
+  <p>"רעיון להגדרה": ניבים וביטויים מ<a href="https://he.wiktionary.org/">ויקימילון</a>, ברישיון <a href="https://creativecommons.org/licenses/by-sa/4.0/deed.he">CC BY-SA 4.0</a>, וערכים נצפים מ<a href="https://he.wikipedia.org/">ויקיפדיה</a>.</p>
   <p><a href="https://github.com/haimkr/hebrew-anagrams">קוד המקור</a>, ברישיון AGPL-3.0.</p>
 </footer>
 
@@ -679,7 +679,7 @@ anagram.addEventListener("input", () => {
   render();
 });
 
-// The surprise button: an idiom from phrases.txt, or a name or phrase from the pages most read lately in Hebrew Wikipedia.
+// The idea button: an idiom from phrases.txt, or a name or phrase from the pages most read lately in Hebrew Wikipedia.
 const HARSH = /שואה|נאצי|היטלר|רצח|טבח|אונס|פיגוע|התאבד|פורנו|יחסי מין/;
 const PERSON = /שנולדו ב|שנפטרו ב|ילידי|אישים|^(שחקני|שחקניות|זמרים|זמרות|פוליטיקאי|עיתונאי|דוגמני)/;
 const pools = { idioms: [], names: [], phrases: [] };  // Each item is { text, page }. Pages come from Wikipedia, idioms from Wiktionary.
@@ -752,8 +752,8 @@ function keepDraft() {
   store();
   renderSaved();
 }
-$("surprise").addEventListener("click", async () => {
-  const button = $("surprise");
+$("idea").addEventListener("click", async () => {
+  const button = $("idea");
   if (button.ariaBusy === "true") return;
   button.ariaBusy = "true";
   try { wake(); } catch { /* Choosing a mode tries again. */ }
@@ -761,7 +761,7 @@ $("surprise").addEventListener("click", async () => {
   const before = original.value;
   const item = await draw($("kind").value);
   clearTimeout(slow);
-  button.textContent = "הפתע אותי";
+  button.textContent = "רעיון להגדרה";
   button.ariaBusy = "false";
   if (original.value !== before) return;  // Something was typed while waiting.
   if (!item) {
@@ -787,7 +787,7 @@ $("back").addEventListener("click", () => {
   const last = previous.pop();
   keepDraft();
   put(last.text, last.anagram, last.item);
-  if (!previous.length) $("surprise").focus();
+  if (!previous.length) $("idea").focus();
 });
 $("kind").addEventListener("change", () => { kept.options.kind = $("kind").value; store(); });
 

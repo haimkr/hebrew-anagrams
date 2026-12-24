@@ -1,4 +1,4 @@
-// Makes phrases.txt, the idioms behind the surprise button, from the titles in Hebrew Wiktionary's idiom categories.
+// Makes phrases.txt, the idioms behind the idea button, from the titles in Hebrew Wiktionary's idiom categories.
 // Run: node tools/fetch-phrases.mjs
 import { writeFileSync } from "node:fs";
 
