@@ -4,6 +4,7 @@
 // How common a word is comes from the file that tools/fetch-words.mjs makes from Google Books Ngrams (heb, 20200217).
 // Names of well-known people that Hspell lacks come from the file that tools/fetch-names.mjs makes from Wikidata.
 //   node tools/build-words.mjs <wordlists folder of Crossword Solver> <the package's usr folder> <word counts> <names>
+// A short list of Aramaic words is written below.
 // Hebrew WordNet and the short list below only say which words are common.
 // The first line of words.txt lists the kinds of words, most common first: Hspell's prefix rule, then what the word can be.
 // Every other line is a word: how many letters it shares with the line before (one base-36 digit), the rest of the word,
@@ -93,10 +94,32 @@ const names = [...new Set(readFileSync(people, "utf8").trim().split("\n")
   .filter(name => /^[א-ת][א-ת']*$/.test(name) && name.replace(/'/g, "").length >= 3 && !inHspell.has(name));
 // Names the rules above miss: too short, or spelled another way in Wikidata.
 names.push(...["כץ", "אייזנקוט"].filter(name => !names.includes(name) && !inHspell.has(name)));
-const words = [...known, ...names].sort();
 
-const kindOf = wordKinds(), uses = new Map();
-for (const name of names) { kindOf.set(name, NAME); baseForms.set(name, [name]); }
+// Aramaic words in everyday or learned Hebrew that Hspell lacks, chosen by hand. Each group gets the grammar of a word
+// Hspell knows. After a colon comes the Hebrew spelling of the same word, so both count as one family.
+const ARAMAIC = {
+  איפכא: `דנא הדנן לאלתר קמא קמייתא בתרא בתרייתא מציעא מעיקרא לקמן דלקמן:לקמן כדלעיל אמאי פשיטא איתא ליתא גרסינן טובא סגי בשלמא
+    אחרינא זוטרא טבא שמיא דשמיא עלמא דעלמא סתמא כהלכתא נפקא סריקי קטלא קניא רובא דרובא שופרא דשופרא דאתרא גלותא דגאולה
+    טריא רבנן קודשא תלתא ארבעא`,
+  סוגיה: `סוגיא:סוגיה גרסא:גרסה גירסא:גרסה סברא:סברה קושיא:קושיה נוסחא:נוסחה דוגמא:דוגמה פסקא:פסקה חומרא:חומרה קולא:קולה
+    מילתא הלכתא:הלכה אסמכתא תיובתא שמעתא דוכתא רישא סיפא אגדתא:אגדה סייעתא תקנתא:תקנה מתיבתא עובדא:עובדה רבותא לישנא
+    אתחלתא ארעא`,
+  שולחן: `תנא מזלא:מזל גדא ינוקא רזא:רז טעמא:טעם נהורא אתרא מרא`,
+};
+const kindOf = wordKinds(), uses = new Map(), aramaic = [];
+for (const [model, list] of Object.entries(ARAMAIC)) {
+  for (const [word, base = word] of list.trim().split(/\s+/).map(item => item.split(":"))) {
+    if (inHspell.has(word)) { console.log("Hspell already has " + word); continue; }
+    if (!kindOf.has(model)) throw new Error("No grammar for " + model);
+    kindOf.set(word, kindOf.get(model));
+    baseForms.set(word, [base]);
+    aramaic.push(word);
+  }
+}
+const isAramaic = new Set(aramaic), others = names.filter(name => !isAramaic.has(name));
+const words = [...known, ...others, ...aramaic].sort();
+
+for (const name of others) { kindOf.set(name, NAME); baseForms.set(name, [name]); }
 for (const word of words) {
   const kind = kindOf.get(word);
   if (kind === undefined) throw new Error("No grammar for " + word);
@@ -108,7 +131,8 @@ const inLetters = n => (n >= 26 ? inLetters(Math.floor(n / 26)).toUpperCase() : 
 // Every step is about six times as common as the one before. Words on the common lists go up one step.
 const level = word => {
   const times = printed.get(word), step = times ? Math.round((Math.log10(times) - 1.6) * 1.3) + 1 : 0;
-  return Math.min(9, common.has(word) ? Math.max(2, step + 1) : step) || "";
+  // The books are full of rabbinic texts, so Aramaic looks more common than it is today.
+  return Math.min(isAramaic.has(word) ? 2 : 9, common.has(word) ? Math.max(2, step + 1) : step) || "";
 };
 
 const place = new Map(words.map((word, i) => [word, i]));
@@ -134,4 +158,4 @@ const lines = words.map(word => {
   return shared.toString(36) + word.slice(shared) + inLetters(kindPlace.get(kindOf.get(word))) + level(word) + forms(word);
 });
 writeFileSync(new URL("../words.txt", import.meta.url), [kinds.join(" "), ...lines].join("\n") + "\n");
-console.log(`${words.length} words, ${names.length} of them names, ${words.filter(level).length} common, ${kinds.length} kinds`);
+console.log(`${words.length} words, ${others.length} of them names, ${aramaic.length} Aramaic, ${words.filter(level).length} common, ${kinds.length} kinds`);

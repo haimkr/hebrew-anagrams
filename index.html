@@ -457,7 +457,7 @@ let pressing = false, better;  // A suggestion is being pressed, and fuller resu
 // Loads the word list ahead of time, so the first suggestions come sooner.
 function wake() {
   if (worker) return;
-  worker = new Worker("worker.js?v=8");
+  worker = new Worker("worker.js?v=9");
   worker.onerror = failed;
   worker.onmessage = ({ data }) => {
     if (data.failed) return failed();

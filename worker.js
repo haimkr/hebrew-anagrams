@@ -408,7 +408,7 @@ function* build({ letters, avoid, shortest, limit, prefixes, family, names, bann
 
 // Raise the v= number here and in index.html when words.txt or worker.js changes, so browsers do not mix versions.
 const ready = typeof fetch === "function" && typeof importScripts === "function"
-  ? fetch("words.txt?v=8").then(r => { if (!r.ok) throw new Error(r.status); return r.text(); }).then(load)
+  ? fetch("words.txt?v=9").then(r => { if (!r.ok) throw new Error(r.status); return r.text(); }).then(load)
   : null;
 
 // Only the newest question is answered. An older one is dropped at its next pause.

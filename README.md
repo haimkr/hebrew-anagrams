@@ -32,7 +32,7 @@ https://haimkr.github.io/hebrew-anagrams/
 
 הקוד ורשימת המילים ברישיון [GNU AGPL v3](LICENSE). `phrases.txt` ברישיון [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/deed.he).
 
-- **[Hspell](http://hspell.ivrix.org.il/)**, © 2000–2017 Nadav Har'El, Dan Kenigsberg, ברישיון AGPL v3. המילים ב-`words.txt` באות ממנו, חוץ משמות של אנשים. שונה כאן ב-22 בדצמבר 2026: הפורמט דחוס, מילים של אות אחת הוסרו, לכל מילה צורפו כלל אותיות השימוש והדקדוק שלה מ-Hspell, בצורה מקוצרת, דרגת שכיחות וצורות הבסיס.
+- **[Hspell](http://hspell.ivrix.org.il/)**, © 2000–2017 Nadav Har'El, Dan Kenigsberg, ברישיון AGPL v3. המילים ב-`words.txt` באות ממנו, חוץ משמות של אנשים ומרשימה קצרה של מילים ארמיות שנכתבה ביד. שונה כאן ב-22 בדצמבר 2026: הפורמט דחוס, מילים של אות אחת הוסרו, לכל מילה צורפו כלל אותיות השימוש והדקדוק שלה מ-Hspell, בצורה מקוצרת, דרגת שכיחות וצורות הבסיס.
 - **[Crossword Solver](https://github.com/Dvd848/Crossword-Solver)**, ברישיון AGPL v3. ממנו נלקחו הרשימות בפורמט טקסט.
 - **Hebrew WordNet**, © 2007 Noam Ordan, Shuly Wintner, University of Haifa, ב[רישיון משלו](tools/LICENSE-hebrew-wordnet.txt). משמש רק לסימון מילים נפוצות.
 - **[Google Books Ngrams](http://storage.googleapis.com/books/ngrams/books/datasetsv3.html)** (עברית, גרסה 20200217), ברישיון [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). שונה כאן: מספירת המילים מאז 1950 חושבה לכל מילה דרגת שכיחות בלבד.
