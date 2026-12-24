@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>מחולל אנגרמות בעברית</title>
 <meta name="description" content="כלי לבניית אנגרמות בעברית: כותבים משפט, מסדרים מחדש את האותיות, ומקבלים הצעות למילים ולצירופים שלמים.">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; connect-src 'self' https://wikimedia.org https://he.wikipedia.org; worker-src 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline' https://static.cloudflareinsights.com; img-src data:; connect-src 'self' https://wikimedia.org https://he.wikipedia.org https://cloudflareinsights.com; worker-src 'self'">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%236b21a8'/%3E%3Ctext x='16' y='23' font-size='20' font-family='Arial' font-weight='bold' text-anchor='middle' fill='white'%3Eא%3C/text%3E%3C/svg%3E">
 <style>
 * { box-sizing: border-box; }
@@ -224,6 +224,7 @@ footer { max-width: 672px; margin: 14px auto 0; text-align: center; font-size: .
 </main>
 <footer>
   <p>הכול רץ בדפדפן שלך, ומה שכותבים לא נשלח לשום מקום. "רעיון להגדרה" מביא מוויקיפדיה את רשימת הערכים הנצפים, בלי לשלוח מה שכתבת. הטיוטה, המועדפים והמילים שהסתרת נשמרים רק בדפדפן הזה.</p>
+  <p>האתר סופר כניסות בעזרת <a href="https://www.cloudflare.com/web-analytics/">Cloudflare</a>, בלי עוגיות ובלי לשלוח את מה שכתבת.</p>
   <p>רשימת המילים: <a href="http://hspell.ivrix.org.il/">Hspell</a> © 2000–2017 Nadav Har'El ו-Dan Kenigsberg, ברישיון <a href="LICENSE">AGPL-3.0</a>, דרך <a href="https://github.com/Dvd848/Crossword-Solver">Crossword Solver</a>.
   שמות של אנשים מוכרים: <a href="https://www.wikidata.org/">Wikidata</a>, ברישיון <a href="https://creativecommons.org/publicdomain/zero/1.0/deed.he">CC0</a>.
   סימון מילים נפוצות: <a href="tools/LICENSE-hebrew-wordnet.txt">Hebrew WordNet</a> © 2007 Noam Ordan ו-Shuly Wintner,
@@ -826,6 +827,30 @@ function start() {
 addEventListener("hashchange", start);
 addEventListener("resize", () => { grow(original); grow(anagram); });
 start();
+
+// Counts visits with Cloudflare Web Analytics, on the published site only. It starts after start() has taken a shared
+// sentence out of the address, so the sentence isn't sent. Opening the site with #uncounted leaves this browser out of
+// the count, and #counted brings it back.
+const UNCOUNTED = "hebrew-anagrams-uncounted";
+function count() {
+  let skip = false;
+  try {
+    if (location.hash === "#uncounted") localStorage.setItem(UNCOUNTED, "1");
+    if (location.hash === "#counted") localStorage.removeItem(UNCOUNTED);
+    skip = !!localStorage.getItem(UNCOUNTED);
+  } catch { /* Saving is off. */ }
+  if (location.hash === "#uncounted" || location.hash === "#counted") {
+    history.replaceState(null, "", location.pathname + location.search);
+    $("from").hidden = false;
+    $("from").textContent = skip ? "הכניסות מהדפדפן הזה לא ייספרו." : "הכניסות מהדפדפן הזה ייספרו.";
+  }
+  if (skip || location.hostname !== "haimkr.github.io" || document.querySelector("[data-cf-beacon]")) return;
+  const beacon = make("script", "", "", { type: "module", src: "https://static.cloudflareinsights.com/beacon.min.js" });
+  beacon.dataset.cfBeacon = JSON.stringify({ token: "16b8a18210b14856ab4b4c6a6452ba97", spa: false });
+  document.body.append(beacon);
+}
+addEventListener("hashchange", count);
+count();
 </script>
 </body>
 </html>
