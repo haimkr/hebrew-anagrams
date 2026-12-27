@@ -6,139 +6,161 @@
 <title>מחולל אנגרמות בעברית</title>
 <meta name="description" content="כלי לבניית אנגרמות בעברית: כותבים משפט, מסדרים מחדש את האותיות, ומקבלים הצעות למילים ולצירופים שלמים.">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline' https://static.cloudflareinsights.com; img-src data:; connect-src 'self' https://wikimedia.org https://he.wikipedia.org https://cloudflareinsights.com; worker-src 'self'">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%236b21a8'/%3E%3Ctext x='16' y='23' font-size='20' font-family='Arial' font-weight='bold' text-anchor='middle' fill='white'%3Eא%3C/text%3E%3C/svg%3E">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23ffd92e'/%3E%3Crect x='1.5' y='1.5' width='29' height='29' fill='none' stroke='%2316213a' stroke-width='3'/%3E%3Ctext x='16' y='23' font-size='20' font-family='Arial' font-weight='bold' text-anchor='middle' fill='%2316213a'%3Eא%3C/text%3E%3C/svg%3E">
 <style>
+/* The sentence is drawn as a crossword row: a cell for each letter, a black square for each space, yellow once used. */
 * { box-sizing: border-box; }
-:root { color-scheme: light; }
-body {
-  margin: 0; min-height: 100vh; padding: 16px;
-  background: linear-gradient(to bottom right, #faf5ff, #eff6ff) fixed;
-  color: #1f2937; font: 16px/1.5 "Segoe UI", Arial, sans-serif;
+:root {
+  color-scheme: light;
+  --ink: #16213a; --soft: #4a556b; --line: #a9b2c1; --tint: #edf0f5; --used: #ffd92e; --paper: #fff;
 }
-main {
-  max-width: 672px; margin: 0 auto; padding: 24px;
-  background: #fff; border-radius: 16px; box-shadow: 0 12px 30px rgb(0 0 0 / .12);
-}
-h1 { margin: 0; font-size: 1.8rem; line-height: 1.25; text-align: center; }
-.intro { margin: 4px 0 20px; text-align: center; color: #4b5563; }
+body { margin: 0; padding: 20px 16px 24px; background: var(--paper); color: var(--ink); font: 16px/1.5 "Segoe UI", Arial, sans-serif; }
+main, footer { max-width: 620px; margin: 0 auto; }
+h1 { margin: 0; font-size: 1.75rem; font-weight: 700; line-height: 1.2; }
+.intro { margin: 4px 0 20px; color: var(--soft); }
 .field { margin-bottom: 18px; }
-.field > label, h2 { display: block; margin: 0 0 4px; font-size: 1rem; font-weight: 600; }
+.field > label, h2 { display: block; margin: 0 0 6px; font-size: 1rem; font-weight: 600; }
 .box { position: relative; }
 textarea, .marks {
-  display: block; width: 100%; margin: 0; padding: 10px; border: 2px solid transparent; border-radius: 8px;
-  font: inherit; font-size: 1.125rem; line-height: 1.5; white-space: pre-wrap; overflow-wrap: break-word;
+  display: block; width: 100%; margin: 0; padding: 10px 12px; border: 2px solid transparent; border-radius: 4px;
+  font: inherit; font-size: 1.25rem; line-height: 1.5; white-space: pre-wrap; overflow-wrap: break-word;
 }
-textarea { position: relative; min-height: 50px; resize: none; overflow: hidden; background: transparent; color: inherit; }
-textarea::placeholder { color: #6b7280; opacity: 1; }
-#original { border-color: #a855f7; }
-#anagram { border-color: #3b82f6; }
-#anagram:disabled { background: #f3f4f6; cursor: not-allowed; }
+textarea { position: relative; min-height: 54px; resize: none; overflow: hidden; background: transparent; color: inherit; border-color: var(--ink); }
+textarea::placeholder { color: #667085; opacity: 1; }
+#anagram:disabled { background: var(--tint); border-color: var(--line); cursor: not-allowed; }
 .marks { position: absolute; inset: 0; color: transparent; pointer-events: none; }
-.marks mark { background: #fde047; color: transparent; border-radius: 2px; }
-.row { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; justify-content: space-between; margin-top: 6px; }
+.marks mark { background: var(--used); color: transparent; }
+.row { display: flex; flex-wrap: wrap; gap: 0 20px; align-items: center; margin-top: 4px; }
 .check { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; cursor: pointer; }
+.check input { flex: none; width: 20px; height: 20px; margin: 0; accent-color: var(--ink); }
 .settings { margin: 0 0 10px; }
 .settings .check { display: flex; min-height: 40px; }
-.settings select { min-height: 40px; padding: 4px 10px; border: 1px solid #6b7280; border-radius: 8px; background: #fff; color: inherit; font: inherit; }
-.check input { width: 20px; height: 20px; margin: 0; accent-color: #6b21a8; }
-.hint { font-size: .9rem; color: #4b5563; }
-.hint span { background: #fde047; padding: 0 4px; border-radius: 2px; color: #1f2937; }
+.hint { margin: 0; font-size: .9rem; color: var(--soft); }
+#swapHint { flex-basis: 100%; }
+.row:not(:has(#swap:checked)) #swapHint { display: none; }
+select, .options input, .saved input { min-height: 44px; padding: 4px 10px; border: 1px solid var(--soft); border-radius: 4px; background: var(--paper); color: inherit; font: inherit; }
 button {
-  min-height: 44px; padding: 8px 18px; border: 0; border-radius: 8px;
-  background: #1d4ed8; color: #fff; font: inherit; font-weight: 600; cursor: pointer;
+  min-height: 44px; padding: 8px 16px; border: 1px solid var(--ink); border-radius: 4px;
+  background: var(--ink); color: #fff; font: inherit; font-weight: 600; cursor: pointer;
 }
-button:hover { background: #1e40af; }
-button:disabled { background: #e5e7eb; color: #4b5563; cursor: not-allowed; }
-:is(textarea, button, input, a, summary, select):focus-visible { outline: 3px solid #1f2937; outline-offset: 2px; }
-.message { margin: 8px 0 0; padding: 6px 12px; border-radius: 8px; border: 1px solid; }
+button:hover { background: #2b3a5e; }
+button:disabled { background: var(--tint); color: var(--soft); border-color: var(--line); cursor: not-allowed; }
+:is(textarea, button, input, a, summary, select):focus-visible { outline: 3px solid #2563eb; outline-offset: 2px; }
+.quiet { background: var(--paper); color: var(--ink); }
+.quiet:hover { background: var(--tint); }
+.message { margin: 8px 0 0; padding: 6px 12px; border-radius: 4px; border: 1px solid; }
 .message:empty { display: none; }
 .message.bad { background: #fee2e2; border-color: #b91c1c; color: #991b1b; }
 .message.good { background: #dcfce7; border-color: #15803d; color: #14532d; }
 .lucky { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 8px; }
-.lucky select { min-height: 44px; padding: 4px 10px; border: 1px solid #6b7280; border-radius: 8px; background: #fff; color: inherit; font: inherit; }
-.lucky button { padding: 8px 14px; }
-#idea { background: #6b21a8; }
-#idea:hover { background: #581c87; }
-#from { margin: 6px 0 0; font-size: .9rem; color: #4b5563; }
-#from a { color: #1d4ed8; }
-.left { padding: 14px; border-radius: 8px; background: linear-gradient(to left, #f3e8ff, #dbeafe); }
-#letters {
-  min-height: 52px; margin: 0; padding: 10px; border-radius: 8px; background: #fff; color: #6b21a8;
-  font-size: 1.35rem; letter-spacing: .25em; text-align: center; overflow-wrap: anywhere;
+/* The idea button leads only while there is no sentence yet. */
+.field:not(:has(#original:placeholder-shown)) #idea { background: var(--paper); color: var(--ink); }
+.field:not(:has(#original:placeholder-shown)) #idea:hover { background: var(--tint); }
+#from { margin: 6px 0 0; font-size: .9rem; color: var(--soft); }
+a { color: inherit; text-underline-offset: 2px; }
+.left { margin: 22px 0; }
+.heading { display: flex; flex-wrap: wrap; gap: 0 16px; align-items: baseline; justify-content: space-between; }
+.hint i { display: inline-block; width: .95em; height: .95em; margin-inline-end: 2px; background: var(--used); border: 1px solid var(--ink); vertical-align: -.12em; }
+#cells { --cell: 40px; display: flex; flex-wrap: wrap; padding: 1px; }
+#cells.long { --cell: 31px; }
+#cells span {
+  display: grid; place-items: center; width: var(--cell); height: var(--cell); margin: -1px; border: 2px solid var(--ink);
+  background: var(--paper); font-size: calc(var(--cell) * .6); font-weight: 600; line-height: 1; transition: background-color .2s, color .2s;
 }
-#letters.none { font-size: 1rem; letter-spacing: normal; color: #4b5563; }
-#done { margin-top: 14px; border-width: 2px; font-weight: 600; text-align: center; }
-.quiet { background: #fff; color: #1d4ed8; border: 1px solid #1d4ed8; }
-.quiet:hover { background: #eff6ff; }
-.quiet:disabled { background: #f9fafb; color: #6b7280; border-color: #d1d5db; }
-.help { margin-top: 22px; }
-.modes { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 4px 0 12px; }
-.modes button { background: #f3e8ff; color: #581c87; }
-.modes button:hover { background: #e9d5ff; }
-.modes button[aria-pressed=true] { background: #6b21a8; color: #fff; }
+#cells .gap { background: var(--ink); }
+#cells .used { background: var(--used); color: rgb(22 33 58 / .42); }
+#cells:empty { display: none; }
+#letters { margin: 0; color: var(--soft); }
+.unseen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+#done { background: var(--used); border-color: var(--ink); color: var(--ink); font-weight: 600; }
+.modes { display: grid; grid-template-columns: 1fr 1fr; margin: 4px 0 12px; }
+.modes button { border-radius: 0; background: var(--paper); color: var(--ink); }
+.modes button:first-child { border-start-start-radius: 4px; border-end-start-radius: 4px; border-inline-end: 0; }
+.modes button:last-child { border-start-end-radius: 4px; border-end-end-radius: 4px; }
+.modes button:hover { background: var(--tint); }
+.modes button[aria-pressed=true] { background: var(--ink); color: #fff; }
 .options { display: flex; flex-wrap: wrap; gap: 10px 20px; margin-bottom: 10px; }
 .options label { display: inline-flex; align-items: center; gap: 8px; }
-.options input { min-height: 44px; padding: 4px 10px; border: 1px solid #6b7280; border-radius: 8px; background: #fff; color: inherit; font: inherit; }
 .options input { width: 9em; }
 [hidden] { display: none !important; }
-#status { margin: 0 0 10px; color: #4b5563; }
-#results h3 { margin: 14px 0 6px; font-size: .95rem; color: #4b5563; font-weight: 600; }
+#status { margin: 0 0 10px; color: var(--soft); }
+#status:focus { outline: none; }
+#results h3 { margin: 16px 0 6px; font-size: .95rem; font-weight: 600; }
 .words { display: flex; flex-wrap: wrap; gap: 8px; }
-.word { padding: 6px 14px; background: #eff6ff; color: #1e3a8a; border: 1px solid #93c5fd; font-weight: 500; }
-.word:hover { background: #dbeafe; }
+.word { padding: 6px 14px; background: var(--tint); border-color: transparent; color: var(--ink); font-size: 1.05rem; font-weight: 500; }
+.word:hover { background: var(--used); }
 .sets, .saved ul { list-style: none; margin: 0; padding: 0; }
-.sets li { padding: 6px 0; border-top: 1px solid #e5e7eb; }
+.sets li { padding: 6px 0; border-top: 1px solid #d9dee7; }
 .line { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .line .word { padding: 6px 10px; }
 .line .tools { display: inline-flex; gap: 6px; margin-inline-start: auto; }
-.tools button { min-width: 44px; padding: 6px 10px; }
-.others { margin: 6px 0 4px; padding: 8px; border-radius: 8px; background: #f9fafb; }
-.others p { margin: 0 0 6px; font-size: .9rem; color: #4b5563; }
+.tools button { min-width: 44px; padding: 6px 10px; border-color: var(--line); }
+.others { margin: 6px 0 4px; padding: 4px 12px 8px 0; border-inline-start: 3px solid var(--ink); padding-inline: 12px 0; }
+.others p { margin: 0 0 6px; font-size: .9rem; color: var(--soft); }
 .others .words + p { margin-top: 8px; }
-.other { background: #fff; color: #374151; border-color: #9ca3af; font-size: .95rem; padding: 6px 10px; }
-.other[aria-pressed=true] { background: #dbeafe; color: #1e3a8a; border-color: #1d4ed8; }
+.other { background: var(--paper); border-color: var(--line); font-size: 1rem; padding: 6px 10px; }
+.other[aria-pressed=true] { background: var(--ink); color: #fff; }
 .hiding .word { background: #fef2f2; color: #991b1b; border-color: #fca5a5; }
-#chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
-#chips:empty, #chipTools[hidden] { display: none; }
-#chips button { padding: 6px 12px; background: #eff6ff; color: #1e3a8a; border: 1px solid #93c5fd; }
-#chips button[aria-pressed=true] { background: #1d4ed8; color: #fff; }
-#chipTools { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+#chips, #chipTools { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+#chips:empty { display: none; }
+#chips button { padding: 6px 12px; background: var(--tint); color: var(--ink); border-color: transparent; }
+#chips button[aria-pressed=true] { background: var(--ink); color: #fff; }
 #chipTools button { padding: 6px 12px; }
-#bar { margin: 18px -24px 0; padding: 6px 24px; background: #fff; border-top: 2px solid #c4b5fd; }
+#bar { margin-top: 18px; padding: 6px 0; background: var(--paper); border-top: 2px solid var(--ink); }
 .browsing #bar { position: sticky; bottom: 0; z-index: 2; }
 @media (pointer: coarse), (max-width: 600px) { .typing #bar { position: static; } }
 #barLine { display: flex; align-items: center; gap: 6px; }
 #barLine button { flex: none; min-width: 44px; padding: 4px; }
 #barText { flex: 1; margin: 0; line-height: 1.3; overflow-wrap: anywhere; }
-#barText b { font-size: 1.1rem; }
-#barText span { color: #6b21a8; }
+#barText b { margin-inline-end: 10px; font-size: 1.1rem; }
+#barText span { color: var(--soft); }
 .buttons { display: flex; flex-wrap: wrap; gap: 8px; }
 .buttons button { flex: 1 1 auto; padding: 8px 12px; }
-details { margin-top: 18px; padding: 0 12px; border: 1px solid #d1d5db; border-radius: 8px; }
+details { margin-top: 18px; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
 summary { min-height: 44px; padding: 9px 0; font-weight: 600; cursor: pointer; }
-.saved h3 { margin: 8px 0 4px; font-size: 1rem; color: #4b5563; }
-.saved li { padding: 8px 0; border-top: 1px solid #e5e7eb; }
-.saved input { width: 100%; min-height: 44px; margin: 6px 0; padding: 4px 10px; border: 1px solid #6b7280; border-radius: 8px; font: inherit; }
-#status:focus { outline: none; }
+.saved h3 { margin: 8px 0 4px; font-size: 1rem; color: var(--soft); }
+.saved li { padding: 8px 0; border-top: 1px solid #d9dee7; }
+.saved input { width: 100%; margin: 6px 0; }
 #helpTitle { scroll-margin-top: 8px; }
 #results.stale { opacity: .45; pointer-events: none; }
 #more { margin-top: 12px; }
-footer a { color: #1d4ed8; }
-footer p { margin: 4px 0; }
-footer { max-width: 672px; margin: 14px auto 0; text-align: center; font-size: .9rem; color: #4b5563; }
-@media (max-width: 480px) { body { padding: 8px; } main { padding: 16px; } #bar { margin: 16px -16px 0; padding: 4px 16px; } .buttons button { padding: 8px 4px; font-size: .95rem; } .buttons { gap: 6px; } .line { gap: 4px; } .line .word { padding: 6px 8px; } .line .tools { gap: 3px; } .line .tools button { min-width: 40px; padding: 6px 2px; } h1 { font-size: 1.5rem; } }
+footer { margin-top: 28px; font-size: .9rem; color: var(--soft); }
+footer p { margin: 6px 0; }
+footer details { margin-top: 10px; }
+@media (max-width: 480px) {
+  h1 { font-size: 1.5rem; }
+  .intro { margin-bottom: 14px; }
+  .left { margin: 16px 0; }
+  #cells:not(.long) { --cell: 36px; }
+  .line, .line .tools { gap: 4px; }
+  .line .word { padding: 6px 8px; }
+  .line .tools button { min-width: 40px; padding: 6px 2px; }
+}
+/* On a wide screen the suggestions sit beside the sentence, so both stay in view. */
+@media (min-width: 1000px) {
+  main, footer { max-width: 1080px; }
+  main { display: grid; grid-template-columns: 1fr 1fr; column-gap: 56px; align-items: start; }
+  .top, #bar, #actions { grid-column: 1 / -1; }
+  .buttons#actions { justify-content: flex-start; }
+  #actions button { flex: 0 0 auto; min-width: 140px; }
+}
+@media (min-width: 1000px) and (min-height: 720px) { .work { position: sticky; top: 20px; } }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 </style>
 </head>
 <body>
 <main>
+  <header class="top">
   <h1>מחולל אנגרמות בעברית</h1>
   <p class="intro">כותבים משפט, ומסדרים את האותיות שלו מחדש.</p>
+  </header>
 
+  <div class="work">
   <div class="field">
     <label for="original">המשפט המקורי</label>
     <div class="box">
       <div class="marks" id="marks" aria-hidden="true"></div>
-      <textarea id="original" rows="1" lang="he" spellcheck="true" enterkeyhint="done" placeholder="הזן כאן את המשפט המקורי" aria-describedby="hint"></textarea>
+      <textarea id="original" rows="1" lang="he" spellcheck="true" enterkeyhint="done" placeholder="למשל: אין חדש תחת השמש" aria-describedby="hint"></textarea>
     </div>
     <div class="lucky">
       <button type="button" id="idea">רעיון להגדרה</button>
@@ -146,18 +168,15 @@ footer { max-width: 672px; margin: 14px auto 0; text-align: center; font-size: .
       <button type="button" class="quiet" id="back" hidden aria-label="חזור לביטוי הקודם">הקודם</button>
     </div>
     <p id="from" role="status" hidden></p>
-    <div class="row">
-      <label class="check"><input type="checkbox" id="spell" checked> בדיקת איות</label>
-      <span class="hint" id="hint"><span>צהוב</span> = אות שכבר בשימוש</span>
-    </div>
   </div>
 
   <div class="field">
     <label for="anagram">האנגרמה שלך</label>
-    <textarea id="anagram" rows="1" lang="he" spellcheck="false" autocomplete="off" enterkeyhint="done" placeholder="נסה ליצור אנגרמה כאן" aria-describedby="typed" disabled></textarea>
+    <textarea id="anagram" rows="1" lang="he" spellcheck="false" autocomplete="off" enterkeyhint="done" placeholder="כאן בונים את האנגרמה" aria-describedby="typed" disabled></textarea>
     <p class="message" id="typed" role="status"></p>
     <div class="row">
       <label class="check"><input type="checkbox" id="swap" aria-describedby="swapHint"> מצב החלפת אותיות</label>
+      <label class="check"><input type="checkbox" id="spell" checked> בדיקת איות במקור</label>
       <span class="hint" id="swapHint">אות שכבר נוצלה תעבור למקום שבו מקלידים אותה</span>
     </div>
     <div id="chips" role="group" aria-label="המילים באנגרמה. לחיצה על מילה פותחת פעולות"></div>
@@ -171,10 +190,16 @@ footer { max-width: 672px; margin: 14px auto 0; text-align: center; font-size: .
   </div>
 
   <section class="left" aria-labelledby="leftTitle">
-    <h2 id="leftTitle">אותיות נותרות (<span id="count">0</span>)</h2>
-    <p id="letters" class="none">אין אותיות נותרות</p>
+    <div class="heading">
+      <h2 id="leftTitle">אותיות נותרות (<span id="count">0</span>)</h2>
+      <p class="hint" id="hint"><i></i> אות שכבר בשימוש</p>
+    </div>
+    <div id="cells" aria-hidden="true"></div>
+    <p id="letters"></p>
   </section>
+  </div>
 
+  <div class="side">
   <section class="help" aria-labelledby="helpTitle">
     <h2 id="helpTitle">הצעות מהאותיות שנותרו</h2>
     <div class="modes">
@@ -208,6 +233,8 @@ footer { max-width: 672px; margin: 14px auto 0; text-align: center; font-size: .
     <div class="words" id="bannedList" style="padding-bottom: 12px"></div>
   </details>
 
+  </div>
+
   <div id="bar" role="region" aria-label="האנגרמה עד עכשיו" hidden>
     <p class="message good" id="done" role="status" style="margin: 0 0 8px"></p>
     <p class="message" id="message" role="status" style="margin: 0 0 8px"></p>
@@ -225,12 +252,15 @@ footer { max-width: 672px; margin: 14px auto 0; text-align: center; font-size: .
 <footer>
   <p>הכול רץ בדפדפן שלך, ומה שכותבים לא נשלח לשום מקום. "רעיון להגדרה" מביא מוויקיפדיה את רשימת הערכים הנצפים, בלי לשלוח מה שכתבת. הטיוטה, המועדפים והמילים שהסתרת נשמרים רק בדפדפן הזה.</p>
   <p>האתר סופר כניסות בעזרת <a href="https://www.cloudflare.com/web-analytics/">Cloudflare</a>, בלי עוגיות ובלי לשלוח את מה שכתבת.</p>
+  <details>
+  <summary>מקורות ורישיונות</summary>
   <p>רשימת המילים: <a href="http://hspell.ivrix.org.il/">Hspell</a> © 2000–2017 Nadav Har'El ו-Dan Kenigsberg, ברישיון <a href="LICENSE">AGPL-3.0</a>, דרך <a href="https://github.com/Dvd848/Crossword-Solver">Crossword Solver</a>.
   שמות של אנשים מוכרים: <a href="https://www.wikidata.org/">Wikidata</a>, ברישיון <a href="https://creativecommons.org/publicdomain/zero/1.0/deed.he">CC0</a>.
   סימון מילים נפוצות: <a href="tools/LICENSE-hebrew-wordnet.txt">Hebrew WordNet</a> © 2007 Noam Ordan ו-Shuly Wintner,
   ו-<a href="http://storage.googleapis.com/books/ngrams/books/datasetsv3.html">Google Books Ngrams</a> ברישיון <a href="https://creativecommons.org/licenses/by/3.0/">CC BY 3.0</a>, בעיבוד שלנו.</p>
   <p>"רעיון להגדרה": ניבים וביטויים מ<a href="https://he.wiktionary.org/">ויקימילון</a>, ברישיון <a href="https://creativecommons.org/licenses/by-sa/4.0/deed.he">CC BY-SA 4.0</a>, וערכים נצפים מ<a href="https://he.wikipedia.org/">ויקיפדיה</a>.</p>
   <p><a href="https://github.com/haimkr/hebrew-anagrams">קוד המקור</a>, ברישיון AGPL-3.0.</p>
+  </details>
 </footer>
 
 <script>
@@ -319,9 +349,10 @@ function grow(box) {
 }
 
 function render() {
-  const used = tally(current);
+  const used = tally(current), taken = [];
   $("marks").replaceChildren(...[...original.value].map(ch => {
     const n = isLetter(ch) ? used.get(norm(ch)) || 0 : 0;
+    taken.push(n > 0);
     if (!n) return document.createTextNode(ch);
     used.set(norm(ch), n - 1);
     const mark = document.createElement("mark");
@@ -331,18 +362,21 @@ function render() {
 
   const hasLetters = tally(original.value).size > 0, left = remaining(original.value, current);
   $("count").textContent = left.length;
-  $("letters").textContent = left.join("") || (hasLetters ? "אין אותיות נותרות" : "כאן יופיעו האותיות של המשפט");
-  $("letters").classList.toggle("none", !left.length);
+  // The cells are only a picture. Their text is in #letters, for screen readers.
+  drawCells(taken);
+  $("letters").textContent = left.join(" ") || (hasLetters ? "אין אותיות נותרות" : "כאן יופיעו האותיות של המשפט, אות בכל משבצת.");
+  $("letters").classList.toggle("unseen", hasLetters);
+  $("hint").hidden = !hasLetters;
   anagram.disabled = !hasLetters;
   const started = hasLetters && tally(current).size > 0;
   for (const id of ["copy", "undo", "save"]) $(id).disabled = !started;
   $("bar").hidden = $("actions").hidden = !hasLetters;
-  $("barText").replaceChildren(make("b", "", current.trim() || "עוד לא נבחרו מילים"), document.createTextNode(left.length ? " · נותרו: " : ""), make("span", "", left.join(" ")));
+  $("barText").replaceChildren(make("b", "", current.trim() || "עוד לא נבחרו מילים"), document.createTextNode(left.length ? "נותרו: " : ""), make("span", "", left.join(" ")));
   const saved = isSaved(original.value, current);
   $("save").textContent = saved ? "★" : "☆";
   $("save").title = $("save").ariaLabel = saved ? "הסר מהמועדפים" : "שמור במועדפים";
   renderChips();
-  const done = hasLetters && !left.length ? "🎉 כל האותיות נוצלו! האנגרמה הושלמה!" : "";
+  const done = hasLetters && !left.length ? "כל האותיות נוצלו. האנגרמה שלמה!" : "";
   if ($("done").textContent !== done) $("done").textContent = done;
   grow(original);
   grow(anagram);
@@ -353,6 +387,24 @@ function render() {
     store();
   }
   suggest();
+}
+
+// The sentence as a crossword row. Cells are reused while the sentence stays the same, so a letter is seen filling up.
+function drawCells(taken) {
+  const cells = [];
+  [...original.value].forEach((ch, i) => {
+    if (isLetter(ch)) cells.push({ text: norm(ch), name: taken[i] ? "used" : "" });
+    else if (/[\s\-־]/.test(ch) && cells.length && cells.at(-1).name !== "gap") cells.push({ text: "", name: "gap" });
+  });
+  if (cells.at(-1)?.name === "gap") cells.pop();
+  const box = $("cells");
+  while (box.children.length > cells.length) box.lastChild.remove();
+  cells.forEach(({ text, name }, i) => {
+    const cell = box.children[i] || box.appendChild(make("span"));
+    if (cell.textContent !== text) cell.textContent = text;
+    cell.className = name;
+  });
+  box.classList.toggle("long", cells.length > 36);
 }
 
 // The chosen words as buttons, to reorder, lock or remove them.
@@ -521,7 +573,9 @@ function show(nodes, status, more = false) {
   $("better").hidden = true;
   // The pressed button is gone, so put the reader at the top of the new suggestions.
   if (inside || picked) $("status").focus({ preventScroll: true });
-  if (picked) $("helpTitle").scrollIntoView({ block: "start" });
+  const title = $("helpTitle");
+  // Beside the sentence on a wide screen, the title may already be in view.
+  if (picked && !(matchMedia("(min-width: 1000px)").matches && title.getBoundingClientRect().top >= 0)) title.scrollIntoView({ block: "start" });
   picked = false;
 }
 
