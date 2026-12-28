@@ -8,7 +8,7 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline' https://static.cloudflareinsights.com; img-src data:; connect-src 'self' https://wikimedia.org https://he.wikipedia.org https://cloudflareinsights.com; worker-src 'self'">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23ffe58a'/%3E%3Crect x='1.5' y='1.5' width='29' height='29' fill='none' stroke='%23566a96' stroke-width='3'/%3E%3Ctext x='16' y='23' font-size='20' font-family='Arial' font-weight='bold' text-anchor='middle' fill='%23566a96'%3Eא%3C/text%3E%3C/svg%3E">
 <style>
-/* The sentence is drawn as a crossword row: a cell for each letter, a black square for each space, yellow once used. */
+/* The sentence is drawn as a crossword row: a cell for each letter, a dark square for each space. A used letter keeps its place but fades. */
 * { box-sizing: border-box; }
 :root {
   color-scheme: light;
@@ -63,7 +63,6 @@ button:disabled { background: var(--tint); color: var(--soft); border-color: var
 a { color: inherit; text-underline-offset: 2px; }
 .left { margin: 22px 0; }
 .heading { display: flex; flex-wrap: wrap; gap: 0 16px; align-items: baseline; justify-content: space-between; }
-.hint i { display: inline-block; width: .95em; height: .95em; margin-inline-end: 2px; background: var(--used); border: 1px solid var(--edge); vertical-align: -.12em; }
 #cells { --cell: 40px; display: flex; flex-wrap: wrap; padding: 1px; }
 #cells.long { --cell: 31px; }
 #cells span {
@@ -71,7 +70,7 @@ a { color: inherit; text-underline-offset: 2px; }
   background: var(--paper); font-size: calc(var(--cell) * .6); font-weight: 600; line-height: 1; transition: background-color .2s, color .2s;
 }
 #cells .gap { background: var(--edge); }
-#cells .used { background: var(--used); color: rgb(42 54 80 / .72); }
+#cells .used { color: #ccd4e3; font-weight: 400; }
 #cells:empty { display: none; }
 #letters { margin: 0; color: var(--soft); }
 .unseen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
@@ -212,7 +211,7 @@ footer details { margin-top: 10px; }
   <section class="left" aria-labelledby="leftTitle">
     <div class="heading">
       <h2 id="leftTitle">אותיות נותרות (<span id="count">0</span>)</h2>
-      <p class="hint" id="hint"><i></i> אות שכבר בשימוש</p>
+      <p class="hint" id="hint">אות חיוורת כבר בשימוש</p>
     </div>
     <div id="cells" aria-hidden="true"></div>
     <p id="letters"></p>
