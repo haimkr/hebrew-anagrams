@@ -133,14 +133,28 @@ footer details { margin-top: 10px; }
 @media (max-width: 480px) {
   main, footer { padding-inline: 12px; }
   .check { gap: 6px; }
-  main { padding-top: 14px; }
-  h1 { font-size: 1.5rem; }
-  .intro { margin-bottom: 14px; }
-  .left { margin: 16px 0; }
-  #cells:not(.long) { --cell: 36px; }
   .line, .line .tools { gap: 4px; }
   .line .word { padding: 6px 8px; }
   .line .tools button { min-width: 40px; padding: 6px 2px; }
+}
+/* On a phone everything down to the two suggestion buttons should fit on the first screen, also with large text. */
+@media (max-width: 600px) {
+  body { padding-top: 8px; }
+  main { padding-top: 8px; }
+  h1 { font-size: 1.25rem; }
+  .intro { margin: 0 0 8px; }
+  main:not(:has(#original:placeholder-shown)) .intro { display: none; }
+  .field { margin-bottom: 8px; }
+  .field > label, h2 { margin-bottom: 2px; }
+  textarea, .marks { padding-block: 6px; }
+  textarea { min-height: 46px; }
+  .lucky { margin-top: 6px; }
+  .row { margin-top: 0; }
+  #chips, #chipTools { margin-top: 2px; }
+  .left { margin: 8px 0; }
+  #cells:not(.long) { --cell: 32px; }
+  #helpTitle { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .modes button { padding-inline: 4px; }
 }
 /* On a wide screen the suggestions sit beside the sentence, so both stay in view. */
 @media (min-width: 1000px) {
@@ -178,11 +192,11 @@ footer details { margin-top: 10px; }
 
   <div class="field">
     <label for="anagram">האנגרמה שלך</label>
-    <textarea id="anagram" rows="1" lang="he" spellcheck="false" autocomplete="off" enterkeyhint="done" placeholder="כאן בונים את האנגרמה" aria-describedby="typed" disabled></textarea>
+    <textarea id="anagram" rows="1" lang="he" spellcheck="true" autocomplete="off" enterkeyhint="done" placeholder="כאן בונים את האנגרמה" aria-describedby="typed" disabled></textarea>
     <p class="message" id="typed" role="status"></p>
     <div class="row">
-      <label class="check"><input type="checkbox" id="swap" aria-describedby="swapHint"> מצב החלפת אותיות</label>
-      <label class="check"><input type="checkbox" id="spell" checked> בדיקת איות במקור</label>
+      <label class="check"><input type="checkbox" id="swap" aria-describedby="swapHint"> החלפת אותיות</label>
+      <label class="check"><input type="checkbox" id="spell" checked> בדיקת איות</label>
       <span class="hint" id="swapHint">אות שכבר נוצלה תעבור למקום שבו מקלידים אותה</span>
     </div>
     <div id="chips" role="group" aria-label="המילים באנגרמה. לחיצה על מילה פותחת פעולות"></div>
@@ -256,7 +270,7 @@ footer details { margin-top: 10px; }
   </div>
 </main>
 <footer>
-  <p>הכול רץ בדפדפן שלך, ומה שכותבים לא נשלח לשום מקום. "רעיון להגדרה" מביא מוויקיפדיה את רשימת הערכים הנצפים, בלי לשלוח מה שכתבת. הטיוטה, המועדפים והמילים שהסתרת נשמרים רק בדפדפן הזה.</p>
+  <p>הכול רץ בדפדפן שלך, ומה שכותבים לא נשלח לשום מקום. "רעיון להגדרה" מביא מוויקיפדיה את רשימת הערכים הנצפים, בלי לשלוח מה שכתבת. הטיוטה, המועדפים, הביטויים האחרונים שהוצעו והמילים שהסתרת נשמרים רק בדפדפן הזה.</p>
   <p>האתר סופר כניסות בעזרת <a href="https://www.cloudflare.com/web-analytics/">Cloudflare</a>, בלי עוגיות ובלי לשלוח את מה שכתבת.</p>
   <details>
   <summary>מקורות ורישיונות</summary>
@@ -333,7 +347,7 @@ let current = "", timer;
 
 // What is kept in this browser. Private windows may refuse, and then the page works without saving.
 const STORE = "hebrew-anagrams";
-const kept = { original: "", anagram: "", saved: [], banned: [], locked: [], options: {} };
+const kept = { original: "", anagram: "", saved: [], banned: [], locked: [], pages: [], options: {} };
 try {
   const old = JSON.parse(localStorage.getItem(STORE)) || {};
   for (const key of Object.keys(kept)) if (old[key] && typeof old[key] === typeof kept[key] && Array.isArray(old[key]) === Array.isArray(kept[key])) kept[key] = old[key];
@@ -386,7 +400,7 @@ function render() {
   if ($("done").textContent !== done) $("done").textContent = done;
   grow(original);
   grow(anagram);
-  if (original.value !== source) showFrom();
+  if (original.value !== source) showFrom(known(original.value));
   if (kept.original !== original.value || kept.anagram !== current) {
     kept.original = original.value;
     kept.anagram = current;
@@ -723,7 +737,8 @@ for (const box of [original, anagram]) box.addEventListener("keydown", e => {
 original.addEventListener("input", () => {
   try { wake(); } catch { /* Choosing a mode tries again, and says so if it fails. */ }
   // Fixing a typo in the sentence keeps the anagram, minus letters the sentence no longer has.
-  current = anagram.value = keepAvailable(original.value, current).kept;
+  const { kept } = keepAvailable(original.value, current);
+  current = anagram.value = tally(kept).size ? kept : "";  // Leftover spaces would hide the placeholder.
   say("");
   render();
 });
@@ -766,7 +781,10 @@ function fits(title) {
 
 function loadIdioms() {
   return idiomsLoading ||= get("phrases.txt?v=1").then(r => r.text())
-    .then(text => { pools.idioms = shuffle(text.split("\n").filter(Boolean)).map(text => ({ text, idiom: true })); })
+    .then(text => {
+      pools.idioms = shuffle(text.split("\n").filter(Boolean)).map(text => ({ text, idiom: true }));
+      for (const item of pools.idioms) idioms.set(plain(item.text), item);
+    })
     .finally(() => { idiomsLoading = undefined; });
 }
 // Takes 20 more pages of a recent day, and tells people from the rest by the categories of each page.
@@ -798,9 +816,25 @@ async function draw(kind) {
   return pools.idioms.pop() || pools.phrases.pop();
 }
 
-let previous = [], source = "";  // Earlier sentences, for going back, and the sentence that #from describes.
+// What the sentence is, if it's a known idiom or a page the idea button brought before. It is looked up only here in
+// the browser, so a typed sentence isn't sent anywhere.
+const idioms = new Map();
+const plain = text => text.replace(/[\s\-־]+/g, " ").replace(/[^א-ת ]/g, "").trim();
+let idiomsAsked = false;
+function known(text) {
+  const key = plain(text);
+  if (!key) return;
+  if (!idiomsAsked) {
+    idiomsAsked = true;
+    loadIdioms().then(() => { const item = known(original.value); if (item && !shownItem) showFrom(item); }).catch(() => {});
+  }
+  return idioms.get(key) || kept.pages.find(item => plain(item.text) === key);
+}
+
+let previous = [], source = "", shownItem;  // Earlier sentences, for going back, and the sentence that #from describes.
 function showFrom(item) {
-  source = item ? item.text : "";
+  source = original.value;
+  shownItem = item;
   $("from").hidden = !item;
   if (!item) return;
   const site = item.idiom ? "https://he.wiktionary.org/wiki/" : "https://he.wikipedia.org/wiki/";
@@ -830,16 +864,15 @@ $("idea").addEventListener("click", async () => {
     $("from").textContent = "לא הצלחתי להביא ביטוי. בדוק את החיבור לרשת ונסה שוב.";
     return;
   }
-  if (before.trim()) previous.push({ text: before, anagram: current, item: source === before ? shownItem : undefined });
+  if (before.trim()) previous.push({ text: before, anagram: current, item: shownItem });
   keepDraft();
+  if (item.page) kept.pages = [item, ...kept.pages.filter(p => p.page !== item.page)].slice(0, 100);  // render() stores it.
   put(item.text, "", item);
   if (pools.names.length < 3) loadNews().catch(() => {});  // So the next press doesn't wait.
 });
-let shownItem;
 function put(text, letters, item) {
   original.value = text;
   chosen = -1;
-  shownItem = item;
   showFrom(item);
   $("back").hidden = !previous.length;
   setAnagram(letters);
@@ -847,12 +880,14 @@ function put(text, letters, item) {
 $("back").addEventListener("click", () => {
   const last = previous.pop();
   keepDraft();
-  put(last.text, last.anagram, last.item);
+  put(last.text, last.anagram, last.item || known(last.text));
   if (!previous.length) $("idea").focus();
 });
 $("kind").addEventListener("change", () => { kept.options.kind = $("kind").value; store(); });
 
-$("spell").addEventListener("change", e => { original.spellcheck = e.target.checked; });
+// The browser's own spelling check, for the sentence and for the anagram.
+function spelling() { original.spellcheck = anagram.spellcheck = $("spell").checked; }
+$("spell").addEventListener("change", () => { spelling(); kept.options.spell = $("spell").checked; store(); });
 
 async function copyText(text, done = "✓ הועתק ללוח") {
   try {
@@ -870,6 +905,7 @@ copy.addEventListener("click", () => {
 // Start from a shared link, or from the last draft. A link never erases a draft: it moves to the favourites.
 function start() {
   for (const [id, value] of Object.entries(kept.options)) if ($(id)) $(id)[$(id).type === "checkbox" ? "checked" : "value"] = value;
+  spelling();
   const link = new URLSearchParams(location.hash.slice(1)), shared = link.get("s");
   if (shared) {
     if (tally(kept.anagram).size && !(sameText(kept.original, shared) && sameText(kept.anagram, link.get("a") || "")) && !isSaved(kept.original, kept.anagram)) {
