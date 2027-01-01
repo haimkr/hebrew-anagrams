@@ -1,0 +1,15 @@
+<!DOCTYPE html>
+<!-- Counts a guide that failed, with the site's own Cloudflare Web Analytics, and nothing else. Copied from the software-demo skill, with tour-failed.js beside it.
+     tour.js opens it in a hidden frame. What it says is only its own address: tour-failed/<guide>/<step>/<what failed>. -->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://static.cloudflareinsights.com; connect-src https://cloudflareinsights.com; base-uri 'none'; form-action 'none'">
+  <meta name="referrer" content="no-referrer">
+  <meta name="robots" content="noindex">
+  <title>a guide failed</title>
+  <script src="tour-failed.js"></script>
+  <script defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "16b8a18210b14856ab4b4c6a6452ba97", "spa": false}'></script>
+</head>
+<body></body>
+</html>

@@ -2,8 +2,9 @@
 // Copied from the software-demo skill. One file, no dependencies, works under a strict Content-Security-Policy, for sites that change pages without loading again.
 // The same steps are a tour for visitors, a test (quick: true) and the source of a video.
 //
-// A step: { id, say: { en, he }, chapter?, press? | point? | write?, now?, then?, opens?, shows?, check? }
+// A step: { id, say?: { en, he }, chapter?, press? | point? | write?, now?, then?, opens?, shows?, check? }
 //   point     shows it without a press: a yellow frame around it until the next step (also around `then`)
+//   say       may be left out: the step is done at once, without a voice, and the text before it stays. For a small thing between two sentences
 //   mark      false: only the hand goes there, without the frame. For a place that isn't what the sentence is about
 //   press, point, then, shows   a target: a CSS selector, or { text } = the words on a button, a link or a label: a key for options.words, or { en, he }
 //   write     { in: target, text }: fills in a field
@@ -79,7 +80,7 @@ export async function play(steps, { language = 'en', files = '', words = key => 
     if (live) steps = steps.filter(step => step.live !== false);
     const dock = quick || bare ? null : window.frameElement?.tourDock ?? null; // below the site, in the page that opened the demonstration
     const audio = dock?.audio ?? new Audio();
-    if (files && !quick && steps[from]) { audio.src = new URL(files + steps[from].id + '.mp3', document.baseURI).href; audio.load(); } // still inside the press: later, an iPhone may refuse the sound
+    if (files && !quick && steps[from] && said(steps[from], language)) { audio.src = new URL(files + steps[from].id + '.mp3', document.baseURI).href; audio.load(); } // still inside the press: later, an iPhone may refuse the sound
     // A tour presses real buttons, so it runs only where nothing can be kept or sent: in demo mode (demo-mode.js).
     if (!globalThis.demoMode) throw new Error('A tour runs only in demo mode: open the page with ?demo');
     const RealDate = globalThis.Date;
@@ -116,11 +117,12 @@ export async function play(steps, { language = 'en', files = '', words = key => 
         draw(hold, on ? 'play' : 'pause');
         if (on) { resumed = new Promise(done => { resume = done; }); audio.pause(); } else { resume(); voice?.(); }
     };
-    const undoes = () => steps.slice(at - 1, hasActed ? at + 1 : at).some(changes);
+    const stepBack = () => { let i = at - 1; while (i > 0 && !said(steps[i], language)) i--; return i; }; // a step without words belongs to the one before it
+    const undoes = () => steps.slice(stepBack(), hasActed ? at + 1 : at).some(changes);
     const quiet = on => { if (dock) dock.isQuiet = on; bar.classList.toggle('is-quiet', on); (on ? show : hold).focus({ preventScroll: true }); };
     const text = make('p'), back = key('back', () => {
         if (at === 0 || isFast()) return;
-        if (undoes()) { isAgain = true; stop(); dock?.busy(true); again(at - 1, isPaused); } else { goal = at - 1; leave(); }
+        if (undoes()) { isAgain = true; stop(); dock?.busy(true); again(stepBack(), isPaused); } else { goal = stepBack(); leave(); }
     }, 'turns'), hold = key('pause', () => pause(!isPaused)), next = key('next', () => { if (!isFast()) leave(); }, 'turns'), show = key('show', () => quiet(false), 'show');
     const bar = make('div', 'bar', make('div', 'line', text, key('hide', () => quiet(true))), make('div', 'keys', back, hold, next, show));
     const buttons = () => { back.disabled = at === 0 || isFast() || (!again && undoes()); next.disabled = isFast(); };
@@ -167,8 +169,8 @@ export async function play(steps, { language = 'en', files = '', words = key => 
     const find = async what => { const e = await until(() => target(what)); if (!e && isHere()) throw new Error(`${JSON.stringify(what)} isn't there`); return e; };
 
     const speak = async step => {
-        if (isFast()) return;
         const line = said(step, language), mine = left;
+        if (isFast() || !line) return;
         await painted(); // never about a screen that isn't there yet
         if (!isOn || left !== mine) return;
         const talk = new Promise(done => {
@@ -212,7 +214,7 @@ export async function play(steps, { language = 'en', files = '', words = key => 
 
     const run = async step => {
         if (step.days) goOn(step.days);
-        text.textContent = said(step, language);
+        text.textContent = said(step, language) || text.textContent;
         marked = null; mark.hidden = true;
         const spoken = speak(step), what = step.press ?? step.write?.in ?? step.point;
         if (what) {
@@ -223,7 +225,7 @@ export async function play(steps, { language = 'en', files = '', words = key => 
             const since = performance.now();
             if (!step.now) await spoken;
             if (!isFast() && marked) await sleep(Math.max(0, 2200 - (performance.now() - since))); // time to see it, also when the sentence is short
-            if (!isFast()) await gate();
+            if (!isFast() && said(step, language)) await gate();
             if (!isHere()) return;
             if (step.press || step.write) {
                 const page = document.querySelector(root), old = page?.innerHTML;
@@ -239,7 +241,7 @@ export async function play(steps, { language = 'en', files = '', words = key => 
             if (step.then) { const next = await find(step.then); if (isHere()) { await goTo(next); if (isHere()) frame(next, step.then); } }
         }
         await spoken;
-        if (!isFast()) { await gate(); await sleep(350); }
+        if (!isFast()) { if (said(step, language)) await gate(); await sleep(350); }
     };
     while (at < steps.length && isOn) {
         const step = steps[at];

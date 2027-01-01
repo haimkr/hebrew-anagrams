@@ -8,6 +8,10 @@ A Hebrew anagram builder that runs in the browser. See [README.md](README.md).
   It presses the site's own buttons, so after changing the page, run the tour to its end. `tour/start.js` has its steps.
 - The tour runs on empty data in memory (`tour/demo-mode.js`, the first script of the page), so a visitor's draft is never touched.
   The owner wants no video file on the site, and hears every new Hebrew recording before it is published.
+- The version under the title is written by `tools/version.mjs`, which the commit hook runs. In a new clone turn the hook on once:
+  `git config core.hooksPath .githooks`. Without it, run `node tools/version.mjs` before each commit.
+- A tour that fails is counted by `tour-failed.html`, a page view in the same Cloudflare counter (the owner agreed, 2027-01-01).
+  Only the step and what failed are sent, never what was typed.
 
 ## GitHub security services (all on since 2026-12-25)
 

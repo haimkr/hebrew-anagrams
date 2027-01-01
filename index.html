@@ -21,6 +21,7 @@ html { background: #edf1f8 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.o
 main, footer { max-width: 676px; margin: 0 auto; padding: 20px 28px; background: var(--paper); }
 h1 { margin: 0; font-size: 1.75rem; font-weight: 700; line-height: 1.2; }
 .title { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.version { display: block; color: var(--soft); font-size: .75rem; line-height: 1.2; }
 /* The negative margin keeps a full touch area without making the title row taller. */
 .how, .how:hover { flex: none; margin-block: -10px; padding: 0; border: 0; background: none; color: var(--ink); font-size: .9rem; line-height: 1.4; }
 .how b { display: block; padding: 2px 8px; border: 1px solid var(--edge); border-radius: 4px; background: var(--field); font-weight: inherit; }
@@ -180,7 +181,10 @@ footer details { margin-top: 10px; }
 <main>
   <header class="top">
   <div class="title">
-    <h1>מחולל אנגרמות בעברית</h1>
+    <div>
+      <h1>מחולל אנגרמות בעברית</h1>
+      <small class="version">1.1, 15:01 · 1eb41e</small>
+    </div>
     <button type="button" class="how" id="how" aria-haspopup="dialog" aria-label="איך בונים? הדגמה קצרה עם קול"><b><span aria-hidden="true">▶</span> איך בונים?</b></button>
   </div>
   <p class="message bad" id="howFailed" role="status"></p>
@@ -283,7 +287,7 @@ footer details { margin-top: 10px; }
 </main>
 <footer>
   <p>הכול רץ בדפדפן שלך, ומה שכותבים לא נשלח לשום מקום. "רעיון להגדרה" מביא מוויקיפדיה את רשימת הערכים הנצפים, בלי לשלוח מה שכתבת. הטיוטה, המועדפים, הביטויים האחרונים שהוצעו והמילים שהסתרת נשמרים רק בדפדפן הזה.</p>
-  <p>האתר סופר כניסות בעזרת <a href="https://www.cloudflare.com/web-analytics/">Cloudflare</a>, בלי עוגיות ובלי לשלוח את מה שכתבת.</p>
+  <p>האתר סופר כניסות בעזרת <a href="https://www.cloudflare.com/web-analytics/">Cloudflare</a>, וגם באיזה צעד ההדגמה נכשלה, אם היא נכשלה. בלי עוגיות, ובלי לשלוח את מה שכתבת.</p>
   <details>
   <summary>מקורות ורישיונות</summary>
   <p>רשימת המילים: <a href="http://hspell.ivrix.org.il/">Hspell</a> © 2000–2017 Nadav Har'El ו-Dan Kenigsberg, ברישיון <a href="LICENSE">AGPL-3.0</a>, דרך <a href="https://github.com/Dvd848/Crossword-Solver">Crossword Solver</a>.
@@ -942,7 +946,7 @@ const noTour = () => { $("howFailed").textContent = "ההדגמה לא נטענ�
 $("how").hidden = isDemo;
 $("how").addEventListener("click", () => {
   $("howFailed").textContent = "";
-  import("./tour/start.js").then(tour => tour.open()).catch(noTour);
+  import("./tour/start.js").then(tour => tour.open(isUncounted() ? undefined : "tour-failed.html")).catch(noTour);
 });
 if (isDemo) import("./tour/start.js").then(tour => tour.begin());
 
@@ -950,13 +954,16 @@ if (isDemo) import("./tour/start.js").then(tour => tour.begin());
 // sentence out of the address, so the sentence isn't sent. Opening the site with #uncounted leaves this browser out of
 // the count, and #counted brings it back.
 const UNCOUNTED = "hebrew-anagrams-uncounted";
+function isUncounted() {
+  try { return !!localStorage.getItem(UNCOUNTED); } catch { return false; }
+}
 function count() {
-  if (isDemo) return;  // The visit was already counted.
+  if (window.top !== window) return;  // The demonstration: the visit was already counted.
   let skip = false;
   try {
     if (location.hash === "#uncounted") localStorage.setItem(UNCOUNTED, "1");
     if (location.hash === "#counted") localStorage.removeItem(UNCOUNTED);
-    skip = !!localStorage.getItem(UNCOUNTED);
+    skip = isUncounted();
   } catch { /* Saving is off. */ }
   if (location.hash === "#uncounted" || location.hash === "#counted") {
     history.replaceState(null, "", location.pathname + location.search);

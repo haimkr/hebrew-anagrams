@@ -1,0 +1,3 @@
+#!/bin/sh
+# A new version at the top of the page for every commit that changes the site.
+node tools/version.mjs && git add index.html
