@@ -4,6 +4,9 @@ A Hebrew anagram builder that runs in the browser. See [README.md](README.md).
 
 - **This repo is public**, and every push to `main` publishes the live site.
 - What people type must never leave the browser.
+- `demo.html` shows a short demo video from `demo/`. It is on trial: nothing links to it and search engines are told to skip it.
+  It is a page of its own so that `index.html` keeps its strict Content-Security-Policy. Every new version of the video stays
+  in the history for good, so replace it only when it is final.
 
 ## GitHub security services (all on since 2026-12-25)
 
