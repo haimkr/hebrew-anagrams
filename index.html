@@ -5,7 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>מחולל אנגרמות בעברית</title>
 <meta name="description" content="כלי לבניית אנגרמות בעברית: כותבים משפט, מסדרים מחדש את האותיות, ומקבלים הצעות למילים ולצירופים שלמים.">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline' https://static.cloudflareinsights.com; img-src data:; connect-src 'self' https://wikimedia.org https://he.wikipedia.org https://cloudflareinsights.com; worker-src 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'self' 'unsafe-inline' https://static.cloudflareinsights.com; img-src data:; connect-src 'self' https://wikimedia.org https://he.wikipedia.org https://cloudflareinsights.com; worker-src 'self'; media-src 'self'; frame-src 'self'">
+<script src="tour/demo-mode.js"></script>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23ffe58a'/%3E%3Crect x='1.5' y='1.5' width='29' height='29' fill='none' stroke='%23566a96' stroke-width='3'/%3E%3Ctext x='16' y='23' font-size='20' font-family='Arial' font-weight='bold' text-anchor='middle' fill='%23566a96'%3Eא%3C/text%3E%3C/svg%3E">
 <style>
 /* The sentence is drawn as a crossword row: a cell for each letter, a dark square for each space. A used letter keeps its place but fades. */
@@ -19,6 +20,12 @@ body { margin: 0; padding: 36px 10px; color: var(--ink); font: 16px/1.5 "Segoe U
 html { background: #edf1f8 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='360' height='360'%3E%3Cpath fill='%23d5deee' d='M108 0h36v36h-36zM216 36h36v36h-36zM36 72h36v36h-36zM288 72h36v36h-36zM144 108h36v36h-36zM0 144h36v36h-36zM252 144h36v36h-36zM72 180h36v36h-36zM324 180h36v36h-36zM180 216h36v36h-36zM36 252h36v36h-36zM288 252h36v36h-36zM108 288h36v36h-36zM216 324h36v36h-36z'/%3E%3Cpath stroke='%23dbe3f0' d='M0.5 0V360M0 0.5H360M36.5 0V360M0 36.5H360M72.5 0V360M0 72.5H360M108.5 0V360M0 108.5H360M144.5 0V360M0 144.5H360M180.5 0V360M0 180.5H360M216.5 0V360M0 216.5H360M252.5 0V360M0 252.5H360M288.5 0V360M0 288.5H360M324.5 0V360M0 324.5H360'/%3E%3C/svg%3E") top center; }
 main, footer { max-width: 676px; margin: 0 auto; padding: 20px 28px; background: var(--paper); }
 h1 { margin: 0; font-size: 1.75rem; font-weight: 700; line-height: 1.2; }
+.title { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+/* The negative margin keeps a full touch area without making the title row taller. */
+.how, .how:hover { flex: none; margin-block: -10px; padding: 0; border: 0; background: none; color: var(--ink); font-size: .9rem; line-height: 1.4; }
+.how b { display: block; padding: 2px 8px; border: 1px solid var(--edge); border-radius: 4px; background: var(--field); font-weight: inherit; }
+.how:hover b { background: var(--tint); }
+.how span { color: var(--edge); font-size: .75em; }
 .intro { margin: 4px 0 20px; color: var(--soft); }
 .field { margin-bottom: 18px; }
 .field > label, h2 { display: block; margin: 0 0 6px; font-size: 1rem; font-weight: 600; }
@@ -155,6 +162,8 @@ footer details { margin-top: 10px; }
   #helpTitle { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .modes button { padding-inline: 4px; }
 }
+@media (max-width: 380px) { .title { gap: 6px; } .title h1 { font-size: 1.15rem; } .how b { padding-inline: 6px; } }
+@media (max-width: 350px) { .title h1 { font-size: 1rem; } }
 /* On a wide screen the suggestions sit beside the sentence, so both stay in view. */
 @media (min-width: 1000px) {
   main, footer { max-width: 1136px; }
@@ -170,7 +179,11 @@ footer details { margin-top: 10px; }
 <body>
 <main>
   <header class="top">
-  <h1>מחולל אנגרמות בעברית</h1>
+  <div class="title">
+    <h1>מחולל אנגרמות בעברית</h1>
+    <button type="button" class="how" id="how" aria-haspopup="dialog" aria-label="איך בונים? הדגמה קצרה עם קול"><b><span aria-hidden="true">▶</span> איך בונים?</b></button>
+  </div>
+  <p class="message bad" id="howFailed" role="status"></p>
   <p class="intro">כותבים משפט, ומסדרים את האותיות שלו מחדש.</p>
   </header>
 
@@ -923,11 +936,22 @@ addEventListener("hashchange", start);
 addEventListener("resize", () => { grow(original); grow(anagram); });
 start();
 
+// The demonstration (tour/start.js): the site opens again over the page, on empty data, and presses its own buttons.
+const isDemo = !!globalThis.demoMode && window.top !== window;
+const noTour = () => { $("howFailed").textContent = "ההדגמה לא נטענה. בדוק את החיבור לרשת ונסה שוב."; };
+$("how").hidden = isDemo;
+$("how").addEventListener("click", () => {
+  $("howFailed").textContent = "";
+  import("./tour/start.js").then(tour => tour.open()).catch(noTour);
+});
+if (isDemo) import("./tour/start.js").then(tour => tour.begin());
+
 // Counts visits with Cloudflare Web Analytics, on the published site only. It starts after start() has taken a shared
 // sentence out of the address, so the sentence isn't sent. Opening the site with #uncounted leaves this browser out of
 // the count, and #counted brings it back.
 const UNCOUNTED = "hebrew-anagrams-uncounted";
 function count() {
+  if (isDemo) return;  // The visit was already counted.
   let skip = false;
   try {
     if (location.hash === "#uncounted") localStorage.setItem(UNCOUNTED, "1");

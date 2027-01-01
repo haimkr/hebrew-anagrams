@@ -4,11 +4,10 @@ A Hebrew anagram builder that runs in the browser. See [README.md](README.md).
 
 - **This repo is public**, and every push to `main` publishes the live site.
 - What people type must never leave the browser.
-- **On trial since 2027-01-01:** a live tour in Hebrew, with a voice, in `tour/`. Only `trial.html` has it, a copy of `index.html`
-  with the button, and nothing links to it. To open it to everybody, make the same changes in `index.html` and delete `trial.html`.
-  A change to `index.html` during the trial belongs in `trial.html` too.
+- The button next to the title opens a live tour in Hebrew, with a voice (`tour/`, open to everybody since 2027-01-01).
+  It presses the site's own buttons, so after changing the page, run the tour to its end. `tour/start.js` has its steps.
 - The tour runs on empty data in memory (`tour/demo-mode.js`, the first script of the page), so a visitor's draft is never touched.
-  The owner wants no video file on the site.
+  The owner wants no video file on the site, and hears every new Hebrew recording before it is published.
 
 ## GitHub security services (all on since 2026-12-25)
 

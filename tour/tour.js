@@ -178,6 +178,7 @@ export async function play(steps, { language = 'en', files = '', words = key => 
             const silent = async () => { // no recording or no sound: time to read
                 if (isSilent) return;
                 isSilent = true; voice = null; heard();
+                if (files) tell({ type: 'silent', id: step.id });
                 for (let rest = 700 + line.length * 70; rest > 0 && isMine(); await wait(100)) if (!isPaused) rest -= 100;
                 done();
             };
@@ -246,7 +247,7 @@ export async function play(steps, { language = 'en', files = '', words = key => 
         if (at === from) dock?.busy(false);
         buttons();
         tell({ type: 'step', id: step.id });
-        try { await run(step); } catch (e) { problems.push(`${step.id}: ${e.message}`); break; }
+        try { await run(step); } catch (e) { problems.push(`${step.id}: ${e.message}`); tell({ type: 'problem', id: step.id }); break; }
         if (!isOn) break;
         audio.pause();
         at = goal ?? at + 1;
@@ -261,20 +262,42 @@ export async function play(steps, { language = 'en', files = '', words = key => 
 /**
  * For the site's own page: opens the site again in demo mode, over the page, and closes it without a trace. The visitor's page and data stay as they are.
  * There, the site calls list() by itself. address: the site with ?demo in it.
- * The site is seen only when it says that it is in demo mode. If it doesn't, because something blocked it, onFail runs: open the video there.
+ * The site is seen only when it says that it is in demo mode. If it doesn't, because something blocked it, a short message and a way back to the site take its place.
+ * failText, backLabel: its words, in the language of the page when it is Hebrew or English. onFail: for a site that says it in its own way, instead of the message.
+ * report: the address of the small page that counts failures (tour-failed.html), or nothing. What is sent: which guide, which step, and what failed:
+ *   no-start (it didn't open), step (a step didn't work, so it stopped), back (it didn't open again after a step back), no-sound (it went on, with the text alone).
  */
-export function openDemo(address, { label = 'A demonstration. Nothing here is saved.', closeLabel = 'Close', onFail, patience = 10000 } = {}) {
+export function openDemo(address, { label = 'A demonstration. Nothing here is saved.', closeLabel = 'Close', failText, backLabel, onFail, report, patience = 10000 } = {}) {
+    const isHebrew = document.documentElement.lang === 'he', said = new Set();
     const host = document.createElement('div'), shadow = host.attachShadow({ mode: 'open' }), style = new CSSStyleSheet();
     style.replaceSync(`${BAR}
 dialog{position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;margin:0;padding:0;border:0;background:#14242b;color:#fff;font:16px/1.3 system-ui,sans-serif}
 dialog[open]{display:flex;flex-direction:column}.top{display:flex;align-items:center;gap:12px;padding:0 14px}.top p{flex:1;margin:0}iframe{flex:1;min-height:0;width:100%;border:0;background:#fff}iframe.is-busy{opacity:.15;pointer-events:none}
-.top button{min-width:48px;min-height:48px;border:0;background:none;color:#fff;font:inherit;font-size:20px;cursor:pointer}.top button:focus-visible{outline:2px solid #fff}.place .bar{padding-bottom:max(4px,env(safe-area-inset-bottom))}`);
+.top button{min-width:48px;min-height:48px;border:0;background:none;color:#fff;font:inherit;font-size:20px;cursor:pointer}.top button:focus-visible{outline:2px solid #fff}.place .bar{padding-bottom:max(4px,env(safe-area-inset-bottom))}
+.failed{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:20px;padding:24px;text-align:center;font-size:19px}.failed p{margin:0;max-width:26em}.failed button{min-height:52px;padding:8px 26px;border:0;border-radius:12px;background:#fff;color:#14242b;font:inherit;cursor:pointer}.failed button:focus-visible{outline:3px solid #8fd3e6}`);
     shadow.adoptedStyleSheets = [style];
     const box = document.createElement('dialog'), top = document.createElement('div'), place = document.createElement('div'), text = document.createElement('p'), end = document.createElement('button'), frame = document.createElement('iframe');
     top.className = 'top'; place.className = 'place'; text.textContent = label; end.type = 'button'; end.textContent = '✕'; end.setAttribute('aria-label', closeLabel); frame.title = label; frame.allow = 'autoplay'; frame.name = 'demo-mode'; frame.style.visibility = 'hidden'; frame.src = address;
     box.dir = getComputedStyle(document.documentElement).direction;
-    const hear = e => { if (e.source !== frame.contentWindow || e.origin !== location.origin) return; if (e.data?.demo === 'close') box.close(); if (e.data?.demo === 'ready') { clearTimeout(late); frame.style.visibility = ''; } };
-    const expect = () => setTimeout(() => { box.close(); onFail?.(); }, patience);
+    let isOpen = false, last = ['none', 'none'];
+    const tellUs = (tour, step, what) => { if (report && !said.has(what)) { said.add(what); countFailure(report, [tour, step, what]); } };
+    const hear = e => {
+        if (e.source !== frame.contentWindow || e.origin !== location.origin) return;
+        if (e.data?.demo === 'close') box.close();
+        if (e.data?.demo === 'ready') { clearTimeout(late); isOpen = true; frame.style.visibility = ''; }
+        if (e.data?.demo === 'at') last = [e.data.tour, e.data.step];
+        if (e.data?.demo === 'failed') tellUs(e.data.tour, e.data.step, e.data.what);
+    };
+    const fail = () => {
+        tellUs(...last, isOpen ? 'back' : 'no-start');
+        if (onFail) { box.close(); onFail(); return; }
+        const message = document.createElement('div'), words = document.createElement('p'), back = document.createElement('button');
+        message.className = 'failed'; words.setAttribute('role', 'alert'); back.type = 'button'; back.onclick = () => box.close();
+        words.textContent = failText ?? (isHebrew ? 'ההדרכה לא נפתחה הפעם. האתר עצמו עובד כרגיל.' : "The guide didn't open this time. The site itself works as usual.");
+        back.textContent = backLabel ?? (isHebrew ? 'חזרה לאתר' : 'Back to the site');
+        frame.tourDock.audio.pause(); message.append(words, back); frame.remove(); place.remove(); text.textContent = ''; box.append(message); back.focus();
+    };
+    const expect = () => setTimeout(fail, patience);
     let late = expect();
     // The tour in the frame puts its text and buttons here, and its sound: they stay when it opens the site afresh to go a step back.
     frame.tourDock = { place, audio: new Audio(), isQuiet: false, busy: isBusy => { frame.classList.toggle('is-busy', isBusy); clearTimeout(late); if (isBusy) late = expect(); } };
@@ -284,17 +307,35 @@ dialog[open]{display:flex;flex-direction:column}.top{display:flex;align-items:ce
     top.append(text, end); box.append(top, frame, place); shadow.append(box); document.body.append(host); box.showModal();
 }
 
+/** One more failure in the site's own counter, from a small page in a hidden frame. Nothing waits for it, and when it is blocked nothing happens. Not from a computer that tests the site. */
+function countFailure(page, names) {
+    try {
+        if (!navigator.onLine || /^(localhost|127\.|\[::1\]|.*\.(localhost|test)$)/.test(location.hostname)) return;
+        const frame = document.createElement('iframe');
+        frame.hidden = true; frame.referrerPolicy = 'no-referrer'; frame.title = '';
+        frame.src = `${page}#${names.map(name => String(name).toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 40) || 'none').join('/')}`;
+        document.body.append(frame);
+        setTimeout(() => frame.remove(), 30000);
+    } catch { /* the site goes on */ }
+}
+
 /**
  * The list of the tours (TOURS of tours.js), by sections. After each one: the next, the one before, again, or the list.
  * options: as in play(), and files is the folder of all the recordings (<files><tour id>/<step id>.mp3). before also gets the tour.
  */
 export function list(tours, options = {}) {
     const language = options.language ?? 'en', word = v => (typeof v === 'object' ? v[language] ?? Object.values(v)[0] : v), isRight = ['he', 'ar'].includes(language);
-    const L = isRight ? { all: 'הדרכות', next: 'הבא', back: 'הקודם', again: 'שוב', done: 'סיום' } : { all: 'Guides', next: 'Next', back: 'Previous', again: 'Again', done: 'Close' };
+    const L = isRight ? { all: 'הדרכות', next: 'הבא', back: 'הקודם', again: 'שוב', done: 'סיום', failed: 'ההדרכה נעצרה באמצע. האתר עצמו עובד כרגיל.', leave: 'חזרה לאתר' } : { all: 'Guides', next: 'Next', back: 'Previous', again: 'Again', done: 'Close', failed: 'The guide stopped in the middle. The site itself works as usual.', leave: 'Back to the site' };
     const start = async (at, from = 0, isPaused = false) => {
         const tour = tours[at];
         let isWhole = false;
-        const hear = e => { if (e.detail.type === 'end') isWhole = e.detail.isWhole; };
+        const hear = ({ detail }) => {
+            const tell = more => parent.postMessage({ tour: tour.id, step: detail.id, ...more }, location.origin);
+            if (detail.type === 'end') isWhole = detail.isWhole;
+            if (detail.type === 'step') tell({ demo: 'at' });
+            if (detail.type === 'problem') tell({ demo: 'failed', what: 'step' });
+            if (detail.type === 'silent') tell({ demo: 'failed', what: 'no-sound' });
+        };
         addEventListener('tour', hear);
         const problems = await play(tour.steps, { ...options, files: options.files ? `${options.files}${tour.id}/` : '', from, isPaused, before: () => options.before?.(tour), again: (step, isStill) => {
             const address = new URL(HOME);
@@ -302,15 +343,16 @@ export function list(tours, options = {}) {
             location.replace(address);
         } });
         removeEventListener('tour', hear);
-        show(isWhole && problems.length === 0 ? at : null);
+        show(isWhole && problems.length === 0 ? at : null, problems.length > 0);
     };
     const leave = () => parent.postMessage({ demo: 'close' }, location.origin);
-    const show = (at = null) => {
+    const show = (at = null, isFailed = false) => {
         const host = document.createElement('div'), shadow = host.attachShadow({ mode: 'open' }), style = new CSSStyleSheet(), panel = document.createElement('div');
         style.replaceSync(STYLE); shadow.adoptedStyleSheets = [style]; host.popover = 'manual';
         panel.className = 'panel'; panel.dir = isRight ? 'rtl' : 'ltr'; panel.setAttribute('role', 'dialog'); panel.setAttribute('aria-label', L.all); panel.style.setProperty('--room', (options.room ?? 0) + 'px');
         const put = (tag, text, press, name = '') => { const e = document.createElement(tag); e.textContent = text; e.className = name; if (press) { e.type = 'button'; e.onclick = () => { host.remove(); press(); }; } panel.append(e); return e; };
         put('h2', at === null ? L.all : `✓ ${word(tours[at].title)}`);
+        if (isFailed) { put('p', L.failed).setAttribute('role', 'alert'); put('button', L.leave, leave, 'is-main'); }
         if (at === null) {
             let section = '';
             tours.forEach((tour, i) => { const name = word(tour.section ?? ''); if (name && name !== section) put('h3', section = name); put('button', `${i + 1}. ${word(tour.title)}`, () => start(i)); });
@@ -320,7 +362,7 @@ export function list(tours, options = {}) {
             put('button', L.again, () => start(at));
             put('button', L.all, () => show());
         }
-        put('button', L.done, leave);
+        if (!isFailed) put('button', L.done, leave);
         panel.onkeydown = e => { if (e.key === 'Escape') leave(); };
         shadow.append(panel); document.body.append(host); host.showPopover(); panel.querySelector('button').focus();
     };

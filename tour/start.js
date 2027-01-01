@@ -14,7 +14,7 @@ const STEPS = [
 const left = count => () => document.getElementById("count").textContent === String(count);
 
 // For the button: opens the site again over the page, in demo mode, and starts at once.
-export const open = onFail => openDemo(location.pathname + "?demo&at=build.0.0.1", { label: "הדגמה. שום דבר כאן לא נשמר.", closeLabel: "סגירת ההדגמה", onFail });
+export const open = () => openDemo(location.pathname + "?demo&at=build.0.0.1", { label: "הדגמה. שום דבר כאן לא נשמר.", closeLabel: "סגירת ההדגמה" });
 
 // Inside the demonstration. The word list is a few megabytes, so a slow phone gets time to load it.
 export const begin = (more = {}) => list([{ id: "build", title: "איך בונים אנגרמה?", steps: STEPS }], {
