@@ -214,8 +214,12 @@ export async function play(steps, { language = 'en', around = language, files = 
     const goTo = async e => {
         lift();
         let r = e.getBoundingClientRect();
-        if (!isFast() && (r.top < 60 || r.bottom > innerHeight - room - (dock ? 20 : 120)) && r.height < innerHeight / 2) {
-            e.scrollIntoView({ block: 'center', behavior: 'smooth' });
+        const [from, to] = isFast() ? [] : inSight(e, r, dock || bare ? 0 : room + 100);
+        if (!isFast() && (r.top < from || r.bottom > to)) { // the visitor can't scroll, so all of it has to be in sight, or its beginning when it is too high for that
+            const kept = e.style.scrollMargin;
+            e.style.scrollMargin = `${from}px 0 ${innerHeight - to}px`;
+            e.scrollIntoView({ block: r.height < to - from ? 'center' : 'start', behavior: 'smooth' });
+            e.style.scrollMargin = kept;
             for (let i = 0, last = null; i < 15 && isHere(); i++) { await sleep(120); const now = e.getBoundingClientRect().top; if (now === last && i > 2) break; last = now; } // until the scrolling ended
             r = e.getBoundingClientRect();
         }
@@ -397,6 +401,17 @@ export function list(tours, options = {}) {
     guard();
     if (asked >= 0) start(asked, Number(step), isStill === '1'); else show();
     parent.postMessage({ demo: 'ready' }, location.origin);
+}
+
+/** From where to where the window shows the page, above and below a target: without the bars that stay in their place and cover it. A target that is in such a bar or in a dialog has all of the window. below: what the text of the tour takes. */
+function inSight(e, r, below) {
+    const held = e => { while (e && !['fixed', 'sticky'].includes(getComputedStyle(e).position)) e = e.parentElement; return e; };
+    let top = 0, bottom = innerHeight - below;
+    if (held(e)) return [top, bottom];
+    const x = Math.min(innerWidth - 1, Math.max(0, r.left + r.width / 2)), bar = y => { const b = held(document.elementsFromPoint(x, y).find(e => !e.closest('[data-tour]')))?.getBoundingClientRect(); return b && b.height < innerHeight / 2 ? b : null; };
+    for (let i = 0, b; i < 4 && (b = bar(top + 1)) && b.bottom > top; i++) top = b.bottom;
+    for (let i = 0, b; i < 4 && (b = bar(bottom - 1)) && b.top < bottom; i++) bottom = b.top;
+    return bottom - top > 100 ? [top + 8, bottom - 8] : [0, innerHeight - below];
 }
 
 const said = (step, language) => step.say?.[language] ?? (typeof step.say === 'string' ? step.say : '');
