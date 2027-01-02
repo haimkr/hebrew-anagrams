@@ -23,7 +23,10 @@ const checks = {
 
 // For the button: opens the site again over the page, in demo mode, and starts at once.
 // report: the small page that counts a tour that failed, or nothing for a browser that isn't counted.
-export const open = report => openDemo(location.pathname + "?demo&at=build.0.0.1", { label: "הדגמה. שום דבר כאן לא נשמר.", closeLabel: "סגירת ההדגמה", report });
+export const open = report => openDemo(location.pathname + "?demo&at=build.0.0.1", {
+  badge: "הדגמה", title: "איך בונים אנגרמה?", label: "האתר לוחץ בעצמו. שום דבר לא נשמר.",
+  pressed: "זו הדגמה, ולחיצות לא פועלות בה. כדי להשתמש באתר, סוגרים אותה.", closeLabel: "סגירה", report,
+});
 
 // Inside the demonstration. The word list is a few megabytes, so a slow phone gets time to load it.
 export const begin = (more = {}) => list([{ id: "build", title: "איך בונים אנגרמה?", steps: STEPS }], {

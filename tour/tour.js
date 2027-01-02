@@ -61,13 +61,32 @@ const LABELS = {
 };
 /** What can't be taken back but by beginning again. */
 const changes = step => !!(step.press || step.write || step.days);
+
+let isGuarded = false;
+/** In a demonstration only the tour presses. A press, a key or a scroll of the visitor's own does nothing in the site, and the page around it says that this is a demonstration. */
+function guard() {
+    if (isGuarded) return;
+    isGuarded = true;
+    const shield = document.createElement('div'); // over the site, so that nothing in it even looks pressed. What the tour shows later is above it
+    shield.popover = 'manual'; shield.dataset.tour = '';
+    shield.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;margin:0;padding:0;border:0;background:none;touch-action:none';
+    document.body.append(shield); shield.showPopover();
+    const stop = e => {
+        if (!e.isTrusted || (e.target !== shield && e.target instanceof Element && e.target.closest('[data-tour]'))) return;
+        if (e.type === 'keydown' && (e.key === 'Tab' || e.ctrlKey || e.metaKey || e.altKey)) return; // the keys of the browser itself
+        if (e.cancelable) e.preventDefault();
+        e.stopImmediatePropagation();
+        if (e.type === 'pointerdown' || (e.type === 'keydown' && !e.repeat)) parent.postMessage({ demo: e.key === 'Escape' ? 'close' : 'pressed' }, location.origin);
+    };
+    for (const type of ['pointerdown', 'pointerup', 'mousedown', 'mouseup', 'touchstart', 'touchmove', 'touchend', 'click', 'dblclick', 'contextmenu', 'wheel', 'keydown', 'keyup']) addEventListener(type, stop, { capture: true, passive: false });
+}
 const HOME = location.href; // where the site opened, before a tour went to its other pages
 
 let stopLast = null;
 
 /**
  * Plays the steps and gives the problems it met, an empty list when all is well.
- * language, files (the folder of the recordings: <files><id>.mp3), words(key) (the site's text for a key), checks, root (the part that is drawn again, "main"),
+ * language (of the voice and its text), around (of the buttons and the list, when the site is in another language), files (the folder of the recordings: <files><id>.mp3), words(key) (the site's text for a key), checks, root (the part that is drawn again, "main"),
  * room (pixels to keep free at the bottom, for a menu), before() (for example: go to the page where the tour begins),
  * from: the steps before this one are done at once and without sound, isPaused: begins in a pause,
  * again(number, isPaused): opens the site afresh and plays from that step. Going back needs it, because what was pressed can't be unpressed. list() gives it.
@@ -75,7 +94,7 @@ let stopLast = null;
  * live: leaves out the steps with live: false. By itself for visitors; with quick, it tests what they get.
  * quick (no sound and no pauses: the test), bare (no text and no buttons: for a video, which has captions of its own).
  */
-export async function play(steps, { language = 'en', files = '', words = key => key, checks = {}, root = 'main', room = 0, before, again, from = 0, isPaused = false, quick = false, bare = false, live = !quick && !bare, patience = 3000 } = {}) {
+export async function play(steps, { language = 'en', around = language, files = '', words = key => key, checks = {}, root = 'main', room = 0, before, again, from = 0, isPaused = false, quick = false, bare = false, live = !quick && !bare, patience = 3000 } = {}) {
     stopLast?.();
     if (live) steps = steps.filter(step => step.live !== false);
     const dock = quick || bare ? null : window.frameElement?.tourDock ?? null; // below the site, in the page that opened the demonstration
@@ -103,7 +122,7 @@ export async function play(steps, { language = 'en', files = '', words = key => 
     const sleep = ms => Promise.race([finished, left, wait(ms)]);
     const gate = () => isPaused ? Promise.race([finished, left, resumed]) : null;
 
-    const labels = LABELS[language] ?? LABELS.en, doc = dock?.place.ownerDocument ?? document;
+    const labels = LABELS[around] ?? LABELS.en, doc = dock?.place.ownerDocument ?? document;
     const make = (tag, name = '', ...inside) => { const e = doc.createElement(tag); e.className = name; e.append(...inside); return e; };
     const draw = (button, name) => {
         const svg = doc.createElementNS('http://www.w3.org/2000/svg', 'svg'), path = doc.createElementNS('http://www.w3.org/2000/svg', 'path');
@@ -145,7 +164,7 @@ export async function play(steps, { language = 'en', files = '', words = key => 
         requestAnimationFrame(follow);
     };
     const frame = (e, what) => { const isNew = !marked; marked = { e, what }; if (isNew) follow(); };
-    shadow.append(mark, hand); host.popover = 'manual'; document.body.append(host);
+    shadow.append(mark, hand); host.popover = 'manual'; host.dataset.tour = ''; document.body.append(host);
     if (dock) dock.place.replaceChildren(bar); else if (!bare) shadow.append(bar);
     // Above a dialog that the site opened. The button that is in use stays so.
     const lift = () => { const used = shadow.activeElement; if (host.matches(':popover-open')) host.hidePopover(); host.showPopover(); used?.focus({ preventScroll: true }); };
@@ -153,12 +172,10 @@ export async function play(steps, { language = 'en', files = '', words = key => 
 
     const stop = () => {
         if (!isOn) return;
-        isOn = false; audio.pause(); host.remove(); removeEventListener('pointerdown', theirs, true); globalThis.Date = RealDate; stopLast = null; ended();
+        isOn = false; audio.pause(); host.remove(); globalThis.Date = RealDate; stopLast = null; ended();
         if (dock && !isAgain) { dock.place.replaceChildren(); dock.busy(false); }
     };
-    const theirs = e => { if (e.isTrusted && e.target !== host) stop(); }; // a press of the visitor's own in the site ends the tour: the page is theirs
     stopLast = stop;
-    setTimeout(() => { if (isOn) addEventListener('pointerdown', theirs, true); });
 
     const target = what => {
         if (typeof what === 'string') return [...document.querySelectorAll(what)].find(isSeen);
@@ -266,27 +283,33 @@ export async function play(steps, { language = 'en', files = '', words = key => 
  * There, the site calls list() by itself. address: the site with ?demo in it.
  * The site is seen only when it says that it is in demo mode. If it doesn't, because something blocked it, a short message and a way back to the site take its place.
  * failText, backLabel: its words, in the language of the page when it is Hebrew or English. onFail: for a site that says it in its own way, instead of the message.
+ * The page around it is a frame in a colour of its own, with the word badge, the title of the guide and label. A press in the site does nothing (guard) and shows pressed for a moment.
  * report: the address of the small page that counts failures (tour-failed.html), or nothing. What is sent: which guide, which step, and what failed:
  *   no-start (it didn't open), step (a step didn't work, so it stopped), back (it didn't open again after a step back), no-sound (it went on, with the text alone).
  */
-export function openDemo(address, { label = 'A demonstration. Nothing here is saved.', closeLabel = 'Close', failText, backLabel, onFail, report, patience = 10000 } = {}) {
+export function openDemo(address, { label = 'The site presses by itself. Nothing is saved.', badge = 'Demo', title = '', pressed = 'A demo: taps do nothing. Close it to use the site.', closeLabel = 'Close', failText, backLabel, onFail, report, patience = 10000 } = {}) {
     const isHebrew = document.documentElement.lang === 'he', said = new Set();
     const host = document.createElement('div'), shadow = host.attachShadow({ mode: 'open' }), style = new CSSStyleSheet();
     style.replaceSync(`${BAR}
-dialog{position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;margin:0;padding:0;border:0;background:#14242b;color:#fff;font:16px/1.3 system-ui,sans-serif}
-dialog[open]{display:flex;flex-direction:column}.top{display:flex;align-items:center;gap:12px;padding:0 14px}.top p{flex:1;margin:0}iframe{flex:1;min-height:0;width:100%;border:0;background:#fff}iframe.is-busy{opacity:.15;pointer-events:none}
-.top button{min-width:48px;min-height:48px;border:0;background:none;color:#fff;font:inherit;font-size:20px;cursor:pointer}.top button:focus-visible{outline:2px solid #fff}.place .bar{padding-bottom:max(4px,env(safe-area-inset-bottom))}
+dialog{position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;margin:0;padding:0;border:0;background:#5b2a86;color:#fff;font:16px/1.3 system-ui,sans-serif}
+dialog[open]{display:flex;flex-direction:column}.top{display:flex;align-items:center;gap:12px;padding:6px 14px;min-height:52px;box-sizing:border-box}.top p{flex:1;min-width:0;margin:0}.name{display:block;font-weight:700;font-size:17px}.badge{display:inline-block;margin-inline-end:8px;padding:1px 9px;border-radius:99px;background:#fff;color:#5b2a86;font-size:15px}.what{display:block;font-size:14px;min-height:2.6em}.top.is-pressed{animation:pressed .5s 2}@keyframes pressed{50%{background:#a04fd8}}.is-pressed .what{font-weight:700}@media (prefers-reduced-motion:reduce){.top.is-pressed{animation:none;background:#7d3bb0}}
+@media (min-width:600px){.what{min-height:0}}iframe{flex:1;min-height:0;width:calc(100% - 12px);margin:0 6px;border:0;border-radius:8px;background:#fff}iframe.is-busy{opacity:.15;pointer-events:none}
+.top button{flex:none;min-width:48px;min-height:44px;padding:0 14px;border:1px solid #fffa;border-radius:10px;background:none;color:#fff;font:inherit;cursor:pointer}.place{margin-top:6px}.top button:focus-visible{outline:2px solid #fff}.place .bar{padding-bottom:max(4px,env(safe-area-inset-bottom))}
 .failed{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:20px;padding:24px;text-align:center;font-size:19px}.failed p{margin:0;max-width:26em}.failed button{min-height:52px;padding:8px 26px;border:0;border-radius:12px;background:#fff;color:#14242b;font:inherit;cursor:pointer}.failed button:focus-visible{outline:3px solid #8fd3e6}`);
     shadow.adoptedStyleSheets = [style];
-    const box = document.createElement('dialog'), top = document.createElement('div'), place = document.createElement('div'), text = document.createElement('p'), end = document.createElement('button'), frame = document.createElement('iframe');
-    top.className = 'top'; place.className = 'place'; text.textContent = label; end.type = 'button'; end.textContent = '✕'; end.setAttribute('aria-label', closeLabel); frame.title = label; frame.allow = 'autoplay'; frame.name = 'demo-mode'; frame.style.visibility = 'hidden'; frame.src = address;
+    const box = document.createElement('dialog'), top = document.createElement('div'), place = document.createElement('div'), text = document.createElement('p'), name = document.createElement('span'), tag = document.createElement('span'), titled = document.createElement('bdi'), what = document.createElement('span'), end = document.createElement('button'), frame = document.createElement('iframe');
+    top.className = 'top'; place.className = 'place'; name.className = 'name'; tag.className = 'badge'; what.className = 'what'; tag.textContent = badge; titled.textContent = title; what.textContent = label; what.setAttribute('role', 'status'); name.append(tag, titled); text.append(name, what); end.type = 'button'; end.textContent = `✕ ${closeLabel}`; end.setAttribute('aria-label', closeLabel); frame.title = `${badge}. ${label}`; frame.allow = 'autoplay'; frame.name = 'demo-mode'; frame.style.visibility = 'hidden'; frame.src = address;
     box.dir = getComputedStyle(document.documentElement).direction;
     let isOpen = false, last = ['none', 'none'];
     const tellUs = (tour, step, what) => { if (report && !said.has(what)) { said.add(what); countFailure(report, [tour, step, what]); } };
+    let calm = 0;
+    const wasPressed = () => { clearTimeout(calm); what.textContent = pressed; top.classList.add('is-pressed'); calm = setTimeout(() => { what.textContent = label; top.classList.remove('is-pressed'); }, 5000); };
     const hear = e => {
         if (e.source !== frame.contentWindow || e.origin !== location.origin) return;
         if (e.data?.demo === 'close') box.close();
         if (e.data?.demo === 'ready') { clearTimeout(late); isOpen = true; frame.style.visibility = ''; }
+        if (e.data?.demo === 'title') titled.textContent = e.data.title;
+        if (e.data?.demo === 'pressed') wasPressed();
         if (e.data?.demo === 'at') last = [e.data.tour, e.data.step];
         if (e.data?.demo === 'failed') tellUs(e.data.tour, e.data.step, e.data.what);
     };
@@ -297,7 +320,7 @@ dialog[open]{display:flex;flex-direction:column}.top{display:flex;align-items:ce
         message.className = 'failed'; words.setAttribute('role', 'alert'); back.type = 'button'; back.onclick = () => box.close();
         words.textContent = failText ?? (isHebrew ? 'ההדרכה לא נפתחה הפעם. האתר עצמו עובד כרגיל.' : "The guide didn't open this time. The site itself works as usual.");
         back.textContent = backLabel ?? (isHebrew ? 'חזרה לאתר' : 'Back to the site');
-        frame.tourDock.audio.pause(); message.append(words, back); frame.remove(); place.remove(); text.textContent = ''; box.append(message); back.focus();
+        clearTimeout(calm); frame.tourDock.audio.pause(); message.append(words, back); frame.remove(); place.remove(); text.textContent = ''; box.append(message); back.focus();
     };
     const expect = () => setTimeout(fail, patience);
     let late = expect();
@@ -305,7 +328,7 @@ dialog[open]{display:flex;flex-direction:column}.top{display:flex;align-items:ce
     frame.tourDock = { place, audio: new Audio(), isQuiet: false, busy: isBusy => { frame.classList.toggle('is-busy', isBusy); clearTimeout(late); if (isBusy) late = expect(); } };
     addEventListener('message', hear);
     end.onclick = () => box.close();
-    box.onclose = () => { clearTimeout(late); frame.tourDock.audio.pause(); removeEventListener('message', hear); host.remove(); };
+    box.onclose = () => { clearTimeout(late); clearTimeout(calm); frame.tourDock.audio.pause(); removeEventListener('message', hear); host.remove(); };
     top.append(text, end); box.append(top, frame, place); shadow.append(box); document.body.append(host); box.showModal();
 }
 
@@ -326,10 +349,11 @@ function countFailure(page, names) {
  * options: as in play(), and files is the folder of all the recordings (<files><tour id>/<step id>.mp3). before also gets the tour.
  */
 export function list(tours, options = {}) {
-    const language = options.language ?? 'en', word = v => (typeof v === 'object' ? v[language] ?? Object.values(v)[0] : v), isRight = ['he', 'ar'].includes(language);
+    const around = options.around ?? options.language ?? 'en', word = v => (typeof v === 'object' ? v[around] ?? Object.values(v)[0] : v), isRight = ['he', 'ar'].includes(around);
     const L = isRight ? { all: 'הדרכות', next: 'הבא', back: 'הקודם', again: 'שוב', done: 'סיום', failed: 'ההדרכה נעצרה באמצע. האתר עצמו עובד כרגיל.', leave: 'חזרה לאתר' } : { all: 'Guides', next: 'Next', back: 'Previous', again: 'Again', done: 'Close', failed: 'The guide stopped in the middle. The site itself works as usual.', leave: 'Back to the site' };
     const start = async (at, from = 0, isPaused = false) => {
         const tour = tours[at];
+        parent.postMessage({ demo: 'title', title: word(tour.title) }, location.origin);
         let isWhole = false;
         const hear = ({ detail }) => {
             const tell = more => parent.postMessage({ tour: tour.id, step: detail.id, ...more }, location.origin);
@@ -350,7 +374,8 @@ export function list(tours, options = {}) {
     const leave = () => parent.postMessage({ demo: 'close' }, location.origin);
     const show = (at = null, isFailed = false) => {
         const host = document.createElement('div'), shadow = host.attachShadow({ mode: 'open' }), style = new CSSStyleSheet(), panel = document.createElement('div');
-        style.replaceSync(STYLE); shadow.adoptedStyleSheets = [style]; host.popover = 'manual';
+        style.replaceSync(STYLE); shadow.adoptedStyleSheets = [style]; host.popover = 'manual'; host.dataset.tour = '';
+        if (at === null) parent.postMessage({ demo: 'title', title: '' }, location.origin);
         panel.className = 'panel'; panel.dir = isRight ? 'rtl' : 'ltr'; panel.setAttribute('role', 'dialog'); panel.setAttribute('aria-label', L.all); panel.style.setProperty('--room', (options.room ?? 0) + 'px');
         const put = (tag, text, press, name = '') => { const e = document.createElement(tag); e.textContent = text; e.className = name; if (press) { e.type = 'button'; e.onclick = () => { host.remove(); press(); }; } panel.append(e); return e; };
         put('h2', at === null ? L.all : `✓ ${word(tours[at].title)}`);
@@ -369,6 +394,7 @@ export function list(tours, options = {}) {
         shadow.append(panel); document.body.append(host); host.showPopover(); panel.querySelector('button').focus();
     };
     const [, id, step, isStill] = /^(.+)\.(\d+)\.([01])\.\d+$/.exec(new URLSearchParams(location.search).get('at') ?? '') ?? [], asked = tours.findIndex(tour => tour.id === id);
+    guard();
     if (asked >= 0) start(asked, Number(step), isStill === '1'); else show();
     parent.postMessage({ demo: 'ready' }, location.origin);
 }
