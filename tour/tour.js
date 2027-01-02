@@ -79,6 +79,9 @@ function guard() {
         if (e.type === 'pointerdown' || (e.type === 'keydown' && !e.repeat)) parent.postMessage({ demo: e.key === 'Escape' ? 'close' : 'pressed' }, location.origin);
     };
     for (const type of ['pointerdown', 'pointerup', 'mousedown', 'mouseup', 'touchstart', 'touchmove', 'touchend', 'click', 'dblclick', 'contextmenu', 'wheel', 'keydown', 'keyup']) addEventListener(type, stop, { capture: true, passive: false });
+    // Nobody types here, so a field that the tour or the site goes to must not open the keyboard of a phone over the demonstration.
+    const focus = HTMLElement.prototype.focus;
+    HTMLElement.prototype.focus = function (...all) { if (this.matches('input,textarea,[contenteditable]')) this.inputMode = 'none'; return focus.apply(this, all); };
 }
 const HOME = location.href; // where the site opened, before a tour went to its other pages
 
@@ -296,7 +299,7 @@ export function openDemo(address, { label = 'The site presses by itself. Nothing
     const host = document.createElement('div'), shadow = host.attachShadow({ mode: 'open' }), style = new CSSStyleSheet();
     style.replaceSync(`${BAR}
 dialog{position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;margin:0;padding:0;border:0;background:#5b2a86;color:#fff;font:16px/1.3 system-ui,sans-serif}
-dialog[open]{display:flex;flex-direction:column}.top{display:flex;align-items:center;gap:12px;padding:6px 14px;min-height:52px;box-sizing:border-box}.top p{flex:1;min-width:0;margin:0}.name{display:block;font-weight:700;font-size:17px}.badge{display:inline-block;margin-inline-end:8px;padding:1px 9px;border-radius:99px;background:#fff;color:#5b2a86;font-size:15px}.what{display:block;font-size:14px;min-height:2.6em}.top.is-pressed{animation:pressed .5s 2}@keyframes pressed{50%{background:#a04fd8}}.is-pressed .what{font-weight:700}@media (prefers-reduced-motion:reduce){.top.is-pressed{animation:none;background:#7d3bb0}}
+dialog{overflow:hidden;overflow:clip}.top,.place{touch-action:none}dialog[open]{display:flex;flex-direction:column}.top{display:flex;align-items:center;gap:12px;padding:6px 14px;min-height:52px;box-sizing:border-box}.top p{flex:1;min-width:0;margin:0}.name{display:block;font-weight:700;font-size:17px}.badge{display:inline-block;margin-inline-end:8px;padding:1px 9px;border-radius:99px;background:#fff;color:#5b2a86;font-size:15px}.what{display:block;font-size:14px;min-height:2.6em}.top.is-pressed{animation:pressed .5s 2}@keyframes pressed{50%{background:#a04fd8}}.is-pressed .what{font-weight:700}@media (prefers-reduced-motion:reduce){.top.is-pressed{animation:none;background:#7d3bb0}}
 @media (min-width:600px){.what{min-height:0}}iframe{flex:1;min-height:0;width:calc(100% - 12px);margin:0 6px;border:0;border-radius:8px;background:#fff}iframe.is-busy{opacity:.15;pointer-events:none}
 .top button{flex:none;min-width:48px;min-height:44px;padding:0 14px;border:1px solid #fffa;border-radius:10px;background:none;color:#fff;font:inherit;cursor:pointer}.place{margin-top:6px}.top button:focus-visible{outline:2px solid #fff}.place .bar{padding-bottom:max(4px,env(safe-area-inset-bottom))}
 .failed{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:20px;padding:24px;text-align:center;font-size:19px}.failed p{margin:0;max-width:26em}.failed button{min-height:52px;padding:8px 26px;border:0;border-radius:12px;background:#fff;color:#14242b;font:inherit;cursor:pointer}.failed button:focus-visible{outline:3px solid #8fd3e6}`);
@@ -331,9 +334,16 @@ dialog[open]{display:flex;flex-direction:column}.top{display:flex;align-items:ce
     // The tour in the frame puts its text and buttons here, and its sound: they stay when it opens the site afresh to go a step back.
     frame.tourDock = { place, audio: new Audio(), isQuiet: false, busy: isBusy => { frame.classList.toggle('is-busy', isBusy); clearTimeout(late); if (isBusy) late = expect(); } };
     addEventListener('message', hear);
+    // All of it stays in what the phone really shows, also with an open keyboard or a page that was enlarged: else the top or the buttons could be out of sight.
+    const seen = window.visualViewport, fit = () => {
+        const isLarge = seen.scale > 1.01;
+        Object.assign(box.style, { top: `${seen.offsetTop}px`, height: `${seen.height}px`, left: isLarge ? `${seen.offsetLeft}px` : '', right: isLarge ? 'auto' : '' /* else it wins over left on a right-to-left page */, width: isLarge ? `${seen.width}px` : '' });
+    };
+    for (const name of ['resize', 'scroll']) seen?.addEventListener(name, fit);
+    box.addEventListener('wheel', e => e.preventDefault(), { passive: false }); // the page behind it stays where it was
     end.onclick = () => box.close();
-    box.onclose = () => { clearTimeout(late); clearTimeout(calm); frame.tourDock.audio.pause(); removeEventListener('message', hear); host.remove(); };
-    top.append(text, end); box.append(top, frame, place); shadow.append(box); document.body.append(host); box.showModal();
+    box.onclose = () => { clearTimeout(late); clearTimeout(calm); frame.tourDock.audio.pause(); removeEventListener('message', hear); for (const name of ['resize', 'scroll']) seen?.removeEventListener(name, fit); host.remove(); };
+    top.append(text, end); box.append(top, frame, place); shadow.append(box); document.body.append(host); box.showModal(); if (seen) fit();
 }
 
 /** One more failure in the site's own counter, from a small page in a hidden frame. Nothing waits for it, and when it is blocked nothing happens. Not from a computer that tests the site. */
@@ -355,8 +365,16 @@ function countFailure(page, names) {
 export function list(tours, options = {}) {
     const around = options.around ?? options.language ?? 'en', word = v => (typeof v === 'object' ? v[around] ?? Object.values(v)[0] : v), isRight = ['he', 'ar'].includes(around);
     const L = isRight ? { all: 'הדרכות', next: 'הבא', back: 'הקודם', again: 'שוב', done: 'סיום', failed: 'ההדרכה נעצרה באמצע. האתר עצמו עובד כרגיל.', leave: 'חזרה לאתר' } : { all: 'Guides', next: 'Next', back: 'Previous', again: 'Again', done: 'Close', failed: 'The guide stopped in the middle. The site itself works as usual.', leave: 'Back to the site' };
+    let isUsed = false;
+    const open = (tour, step, isStill) => {
+        const address = new URL(HOME);
+        address.searchParams.set('at', [tour.id, step, isStill ? 1 : 0, Date.now()].join('.')); address.hash = ''; // the time: an address that is new also when it is the same step
+        location.replace(address);
+    };
     const start = async (at, from = 0, isPaused = false) => {
         const tour = tours[at];
+        if (isUsed) { window.frameElement?.tourDock?.busy(true); open(tour, from, isPaused); return; } // what the tour before it wrote and pressed is still in the site, so the site opens afresh
+        isUsed = true;
         parent.postMessage({ demo: 'title', title: word(tour.title) }, location.origin);
         let isWhole = false;
         const hear = ({ detail }) => {
@@ -367,11 +385,7 @@ export function list(tours, options = {}) {
             if (detail.type === 'silent') tell({ demo: 'failed', what: 'no-sound' });
         };
         addEventListener('tour', hear);
-        const problems = await play(tour.steps, { ...options, files: options.files ? `${options.files}${tour.id}/` : '', from, isPaused, before: () => options.before?.(tour), again: (step, isStill) => {
-            const address = new URL(HOME);
-            address.searchParams.set('at', [tour.id, step, isStill ? 1 : 0, Date.now()].join('.')); address.hash = ''; // the time: an address that is new also when it is the same step
-            location.replace(address);
-        } });
+        const problems = await play(tour.steps, { ...options, files: options.files ? `${options.files}${tour.id}/` : '', from, isPaused, before: () => options.before?.(tour), again: (step, isStill) => open(tour, step, isStill) });
         removeEventListener('tour', hear);
         show(isWhole && problems.length === 0 ? at : null, problems.length > 0);
     };
